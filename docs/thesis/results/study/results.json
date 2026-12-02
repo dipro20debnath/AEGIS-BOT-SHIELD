@@ -1,0 +1,376 @@
+{
+  "sample_sizes": {
+    "participants": {
+      "human": 35,
+      "bot": 35
+    },
+    "page_views": {
+      "human": 893,
+      "bot": 646
+    },
+    "snapshots": 3123,
+    "bot_tools": {
+      "playwright-fast": 5,
+      "playwright-human": 5,
+      "playwright-stealth": 5,
+      "puppeteer-fast": 5,
+      "puppeteer-human": 5,
+      "puppeteer-stealth": 5,
+      "requests-forger": 5
+    },
+    "self_ticket_humans": 35,
+    "flagged_human_sessions": 6,
+    "warnings": []
+  },
+  "main_model": "xgboost",
+  "subsets": {
+    "all": {
+      "n_participants": {
+        "human": 35,
+        "bot": 35
+      },
+      "folds": 5,
+      "n_bootstrap": 1000,
+      "models": {
+        "logistic_regression": {
+          "auc_roc": {
+            "value": 0.9977603583426652,
+            "ci_low": 0.9942588097574412,
+            "ci_high": 1.0
+          },
+          "pr_auc": {
+            "value": 0.9828115239389039,
+            "ci_low": 0.9631077585560159,
+            "ci_high": 1.0
+          },
+          "recall_at_2pct_fpr": {
+            "value": 1.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "per_tool_recall_at_2pct_fpr": {
+            "playwright-fast": 1.0,
+            "playwright-human": 1.0,
+            "playwright-stealth": 1.0,
+            "puppeteer-fast": 1.0,
+            "puppeteer-human": 1.0,
+            "puppeteer-stealth": 1.0,
+            "requests-forger": 1.0
+          }
+        },
+        "random_forest": {
+          "auc_roc": {
+            "value": 1.0,
+            "ci_low": 0.9999999999999999,
+            "ci_high": 1.0
+          },
+          "pr_auc": {
+            "value": 1.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "recall_at_2pct_fpr": {
+            "value": 1.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "per_tool_recall_at_2pct_fpr": {
+            "playwright-fast": 1.0,
+            "playwright-human": 1.0,
+            "playwright-stealth": 1.0,
+            "puppeteer-fast": 1.0,
+            "puppeteer-human": 1.0,
+            "puppeteer-stealth": 1.0,
+            "requests-forger": 1.0
+          }
+        },
+        "xgboost": {
+          "auc_roc": {
+            "value": 1.0,
+            "ci_low": 0.9999999999999999,
+            "ci_high": 1.0
+          },
+          "pr_auc": {
+            "value": 1.0,
+            "ci_low": 0.9999999999999999,
+            "ci_high": 1.0000000000000002
+          },
+          "recall_at_2pct_fpr": {
+            "value": 1.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "per_tool_recall_at_2pct_fpr": {
+            "playwright-fast": 1.0,
+            "playwright-human": 1.0,
+            "playwright-stealth": 1.0,
+            "puppeteer-fast": 1.0,
+            "puppeteer-human": 1.0,
+            "puppeteer-stealth": 1.0,
+            "requests-forger": 1.0
+          }
+        },
+        "stacked_ensemble": {
+          "auc_roc": {
+            "value": 1.0,
+            "ci_low": 0.9999999999999999,
+            "ci_high": 1.0
+          },
+          "pr_auc": {
+            "value": 1.0,
+            "ci_low": 0.9999999999999999,
+            "ci_high": 1.0
+          },
+          "recall_at_2pct_fpr": {
+            "value": 1.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "per_tool_recall_at_2pct_fpr": {
+            "playwright-fast": 1.0,
+            "playwright-human": 1.0,
+            "playwright-stealth": 1.0,
+            "puppeteer-fast": 1.0,
+            "puppeteer-human": 1.0,
+            "puppeteer-stealth": 1.0,
+            "requests-forger": 1.0
+          }
+        }
+      },
+      "live_score": {
+        "auc_roc": {
+          "value": 0.9983228689601614,
+          "ci_low": 0.9942204227428035,
+          "ci_high": 0.9998788231899911
+        },
+        "pr_auc": {
+          "value": 0.9976364312272434,
+          "ci_low": 0.9915775253149437,
+          "ci_high": 0.9998362949650677
+        },
+        "recall_at_2pct_fpr": {
+          "value": 0.9767801857585139,
+          "ci_low": 0.9109822361546499,
+          "ci_high": 1.0
+        },
+        "recall_at_score_50": 1.0,
+        "humans_at_score_50": 0.20940649496080627
+      }
+    },
+    "researcher_codes": {
+      "skipped": "only one class"
+    },
+    "unflagged": {
+      "n_participants": {
+        "human": 30,
+        "bot": 35
+      },
+      "folds": 5,
+      "n_bootstrap": 1000,
+      "models": {
+        "logistic_regression": {
+          "auc_roc": {
+            "value": 0.9971305595408895,
+            "ci_low": 0.992304992199688,
+            "ci_high": 1.0
+          },
+          "pr_auc": {
+            "value": 0.9828115239389038,
+            "ci_low": 0.9632711867064476,
+            "ci_high": 1.0
+          },
+          "recall_at_2pct_fpr": {
+            "value": 1.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "per_tool_recall_at_2pct_fpr": {
+            "playwright-fast": 1.0,
+            "playwright-human": 1.0,
+            "playwright-stealth": 1.0,
+            "puppeteer-fast": 1.0,
+            "puppeteer-human": 1.0,
+            "puppeteer-stealth": 1.0,
+            "requests-forger": 1.0
+          }
+        },
+        "random_forest": {
+          "auc_roc": {
+            "value": 0.9999999999999999,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "pr_auc": {
+            "value": 1.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "recall_at_2pct_fpr": {
+            "value": 1.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "per_tool_recall_at_2pct_fpr": {
+            "playwright-fast": 1.0,
+            "playwright-human": 1.0,
+            "playwright-stealth": 1.0,
+            "puppeteer-fast": 1.0,
+            "puppeteer-human": 1.0,
+            "puppeteer-stealth": 1.0,
+            "requests-forger": 1.0
+          }
+        },
+        "xgboost": {
+          "auc_roc": {
+            "value": 1.0,
+            "ci_low": 0.9999999999999999,
+            "ci_high": 1.0
+          },
+          "pr_auc": {
+            "value": 1.0,
+            "ci_low": 0.9999999999999999,
+            "ci_high": 1.0000000000000002
+          },
+          "recall_at_2pct_fpr": {
+            "value": 1.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "per_tool_recall_at_2pct_fpr": {
+            "playwright-fast": 1.0,
+            "playwright-human": 1.0,
+            "playwright-stealth": 1.0,
+            "puppeteer-fast": 1.0,
+            "puppeteer-human": 1.0,
+            "puppeteer-stealth": 1.0,
+            "requests-forger": 1.0
+          }
+        },
+        "stacked_ensemble": {
+          "auc_roc": {
+            "value": 1.0,
+            "ci_low": 0.9999999999999999,
+            "ci_high": 1.0
+          },
+          "pr_auc": {
+            "value": 0.9999999999999999,
+            "ci_low": 0.9999999999999999,
+            "ci_high": 1.0
+          },
+          "recall_at_2pct_fpr": {
+            "value": 1.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "per_tool_recall_at_2pct_fpr": {
+            "playwright-fast": 1.0,
+            "playwright-human": 1.0,
+            "playwright-stealth": 1.0,
+            "puppeteer-fast": 1.0,
+            "puppeteer-human": 1.0,
+            "puppeteer-stealth": 1.0,
+            "requests-forger": 1.0
+          }
+        }
+      },
+      "live_score": {
+        "auc_roc": {
+          "value": 0.9978623556951286,
+          "ci_low": 0.9925780040569033,
+          "ci_high": 0.9998548521806273
+        },
+        "pr_auc": {
+          "value": 0.9976464201195951,
+          "ci_low": 0.9916760705820179,
+          "ci_high": 0.9998516292117737
+        },
+        "recall_at_2pct_fpr": {
+          "value": 0.9767801857585139,
+          "ci_low": 0.8689547581903276,
+          "ci_high": 0.9969834087481146
+        },
+        "recall_at_score_50": 1.0,
+        "humans_at_score_50": 0.22812051649928264
+      }
+    }
+  },
+  "ablation": {
+    "all_features": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "without_mouse": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "without_keyboard": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "without_scroll": {
+      "auc_roc": 0.9999999999999999,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "without_touch": {
+      "auc_roc": 0.9999999999999999,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "without_session": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "without_network": {
+      "auc_roc": 0.9999601302181744,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "without_fingerprint": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    }
+  },
+  "leave_one_tool_out": {
+    "playwright-fast": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "playwright-human": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "playwright-stealth": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "puppeteer-fast": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "puppeteer-human": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "puppeteer-stealth": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    },
+    "requests-forger": {
+      "auc_roc": 1.0,
+      "recall_at_2pct_fpr": 1.0
+    }
+  },
+  "time_to_detection": {
+    "threshold": 0.002159095834940672,
+    "bot_sessions_detected_by": {
+      "5s": 0.8571428571428571,
+      "15s": 1.0,
+      "30s": 1.0,
+      "60s": 1.0,
+      "120s": 1.0,
+      "300s": 1.0
+    },
+    "bot_sessions_ever_detected": 1.0,
+    "human_sessions_ever_flagged": 0.1282051282051282,
+    "median_seconds_to_detect": 0.245
+  },
+  "simulated": false
+}
