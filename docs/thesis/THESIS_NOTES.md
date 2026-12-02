@@ -5,7 +5,7 @@
 > inside each section.
 >
 > **Student:** Gobindo Debnath Dipro (ID 231-115-118) · **Supervisor:** Md. Mahfujul Hasan, Associate Professor and Head, Dept. of CSE
-> **Semester:** Fall 2026 · **Last updated:** 2026-10-03
+> **Semester:** Fall 2026 · **Last updated:** 2026-12-02
 
 ---
 
@@ -17,11 +17,11 @@
 | ML pipeline runs end-to-end | Done (fixed 2026-10-02, see §4) |
 | Synthetic-data experiment | Done — `docs/thesis/results/synthetic/` |
 | Ethics / IRB application | **Not required** (2026-10-16: no ethics committee review applies to this thesis). Informed consent, data minimisation and withdrawal at any time still apply (data kept for research, deleted only on request, since 2026-10-25); consent sheets EN+BN complete in `docs/thesis/irb/` |
-| Real human data (30–50 participants) | As soon as the study site is deployed on a VPS (see §0.1) |
-| Real bot traffic (5 tools) | Any time, against the deployed site (see §0.1) |
+| Real human data (30–50 participants) | **Done** (2026-11-03 – 12-02): 30 people finished all tasks; 35 human participants with telemetry (§2.21) |
+| Real bot traffic (5 tools) | **Done** (by 2026-11-23): 40 runs, 8 tool configurations × 5 (§2.21) |
 | Phase D (Redis, live dashboard, GraphQL, edge worker, load test) | Done — §2.11, `docs/thesis/results/phase_d/` |
 | Phase E (OpenAPI contract, whitepaper, reference docs, release readiness) | Done — §2.12, `docs/`, `contracts/openapi.json` |
-| Results on real data | Not started |
+| Results on real data | First run done 2026-12-02: `docs/thesis/results/study/`; reading and caveats in §8 |
 | Thesis writing | Not started (Dec 1–15) |
 
 ### 0.0 Component status after Phase A (2026-10-03, measured)
@@ -80,17 +80,18 @@ Risks:
 
 ## 1. Research questions and current evidence
 
-| RQ | Question | Evidence so far (synthetic only) |
-|----|----------|----------------------------------|
-| RQ1 | How well does the stacked ensemble (XGBoost + RF + LR → LR meta) separate humans and bots? | 5-fold CV: F1 0.9706 ± 0.0044, AUC 0.9962 ± 0.0015 (§5.2) |
-| RQ2 | Which signal categories contribute most? | Group ablation: network > fingerprint > behavior ≈ session (§5.3) |
-| RQ3 | Does the multi-layer design beat single-layer detection (FPR < 2%)? | Behavior-only recall@FPR≤2% = 0.80 vs full 0.96; replay bots: 5% → 77–84% recall (§5.4) |
-| RQ4 | Robustness against evasion (residential proxy, stealth headless, replay)? | Replay bots are the weak spot: 76.8% recall at the tuned threshold (§5.4) |
+| RQ | Question | Evidence (synthetic) | Evidence (real study, 2026-12-02, §8) |
+|----|----------|----------------------|----------------------------------------|
+| RQ1 | How well does the stacked ensemble (XGBoost + RF + LR → LR meta) separate humans and bots? | 5-fold CV: F1 0.9706 ± 0.0044, AUC 0.9962 ± 0.0015 (§5.2) | 35 humans vs 35 bot runs: AUC 0.998–1.000 for all four models, recall 1.00 at 2% FPR; live synthetic-trained score AUC 0.998, recall 0.977 (§8.1). Near-perfect because of easy cues (§8.5) |
+| RQ2 | Which signal categories contribute most? | Group ablation: network > fingerprint > behavior ≈ session (§5.3) | Not answered yet: removing any one group keeps AUC 1.000 (ceiling, §8.4) |
+| RQ3 | Does the multi-layer design beat single-layer detection (FPR < 2%)? | Behavior-only recall@FPR≤2% = 0.80 vs full 0.96; replay bots: 5% → 77–84% recall (§5.4) | Not answered yet: needs single-group models (§8.4) |
+| RQ4 | Robustness against evasion (residential proxy, stealth headless, replay)? | Replay bots are the weak spot: 76.8% recall at the tuned threshold (§5.4) | Only our own bots: all 7 telemetry-sending configurations caught, also when held out of training. No proxies, replay or AI agents tested (§8.5) |
 
-**Every number above comes from synthetic data whose distributions were
-designed by us. They show the pipeline works and illustrate the multi-layer
-argument; they are not evidence of real-world accuracy.** The thesis claims
-must be made on the November real-data experiment (human data ~Nov 11–25).
+**The synthetic column comes from data whose distributions were designed by
+us. It shows the pipeline works and illustrates the multi-layer argument; it
+is not evidence of real-world accuracy.** The real-study column is from the
+data collected 3 November – 2 December 2026 (§2.21, §8); read it with the
+threats to validity in §8.5.
 
 ---
 
@@ -1094,18 +1095,50 @@ afterwards `docker compose logs study | grep -c 'HTTP/1.1"'` prints 0.
 **For the thesis.** Report it in the ethics section as a deviation from the protocol: found during the
 study, limited to a server log that was never used, and deleted when found. No participant data changed.
 
+### 2.21 Data collection closed, export encrypted, server deleted (2026-12-02)
+
+**Collection (3 November – 2 December 2026, Azure VM in Central India).**
+- Humans: 30 people finished all six tasks (goal 30). Finishes per day: Nov 3: 1, Nov 4: 1, Nov 9: 2,
+  Nov 13: 9, Nov 14: 3, Nov 15: 3, Nov 16: 1, Nov 21: 1, Nov 22: 3, Nov 23: 1, Nov 24: 3, Nov 29: 1, Dec 2: 1.
+- Bots: 40 runs, 5 per configuration: requests-naive, requests-forger, and Playwright and Puppeteer each in
+  fast, stealth and human-like mode. All ran from the study server itself, i.e. from an Azure datacenter
+  IP, while people used home and mobile connections (a confound, §8.5). Each run's seed and behaviour
+  parameters are in `bot-runs.log`, kept in the archive.
+
+**Export** (`python -m aegis_study export --no-parquet`, 2026-12-02):
+- 79 sessions (39 human, 40 bot); 3,123 telemetry snapshots; 1,102 task rows; 10,443 labelled and
+  168,477 unlabelled requests; raw events kept for 64 sessions (185,484 events).
+- Sessions by `ui_version` (§2.19): 9 on 2026-10-16.2, 70 on 2026-11-13.1.
+- 39 human sessions, 35 human participants with at least one telemetry report (these enter the
+  analysis), 30 of whom finished every task. `status` in `sessions.csv` tells them apart.
+
+**Copies.** The export, a final database backup (`final.db`) and `bot-runs.log` are in one 7z archive
+(AES-256, file names encrypted, 6,919,089 bytes). It was tested with `7z t` and is kept on the
+researcher's laptop and in a private Google Drive folder that only the owner can open. Unencrypted
+copies on the laptop were deleted.
+
+**Server deleted** on 2026-12-02, before the free trial ended: resource group `aegis-study_group` (VM,
+OS disk with the database and daily backups, public IP, network security group, network interface,
+virtual network). Only Azure's own Network Watcher remains; it holds no study data. The study link no
+longer works. A withdrawal request from now on is handled by deleting that participant's rows from the
+encrypted export (protocol §7–8).
+
+**Analysis.** The first analysis ran on the server just before deletion (§8); its output is in
+`docs/thesis/results/study/`.
+
 ## 3. Contributions — what can honestly be claimed
 
 | Claim | Status |
 |-------|--------|
 | 5-layer defense in one open-source SDK | Implementation exists; integration across layers still partial |
-| Group ablation showing layer complementarity | Shown on synthetic data; must be repeated on real data |
+| Group ablation showing layer complementarity | Shown on synthetic data. On real data the one-group-removed ablation hits a ceiling (all AUC 1.000, §8.4); single-group models are still needed |
 | Sub-5 ms ensemble inference | Measured: p50 1.24 ms, p99 2.77 ms (§5.5) |
 | Low per-request overhead | Measured: ≈0.2 ms server time per request for the rule pipeline in Node and Python; telemetry with ML ≈1–2 ms (§2.11) |
 | Horizontally scalable with correct shared state | Replay, rate limits and sessions shared through Redis; verified with two instances and 4 workers; Redis outage degrades without bypass (§2.11) |
 | Vectorized RandomForest evaluation (FlatForest) | Engineering contribution: 10.24 → 0.21 ms, identical output |
 | Residential proxy detection, LLM honeypot traps, WebGPU fingerprinting | **Do a literature search before calling these "novel"** — related work appeared in 2025–26 |
-| Bangladesh-context evaluation | Requires the real-data study |
+| Bangladesh-context evaluation | Done at small scale: 35 human participants (30 finished) and 35 bot runs with telemetry (§8); limited by the confounds in §8.5 |
+| A model trained only on synthetic data transfers to real users | Ranking: yes (AUC 0.998, recall 0.977 at 2% FPR). Default threshold: no (20.9% of human page views score ≥ 50), so it must be calibrated on real data (§8.2) |
 
 ---
 
@@ -1250,10 +1283,15 @@ mean 1.27 ms · p50 1.24 ms · p95 1.66 ms · p99 2.77 ms (target < 5 ms ✔)
 - [x] Ethics/IRB submission: not required (2026-10-16). Consent sheets EN+BN completed (contact; data deleted only on request)
 - [x] Data-collection website + logging endpoint; consent forms EN + BN (§2.14, `study/`)
 - [x] Bot scripts: requests (3 modes), Scrapy, Selenium, Puppeteer-stealth, Playwright stealth + human-like (§2.13). Residential proxy not included (needs a paid proxy service)
-- [ ] Re-run §5 on real data; report 95% confidence intervals (bootstrap) for FPR and recall. **Pipeline ready**
-  (§2.18): `packages/ml-engine/scripts/study_analysis.py --export <dataset>`. Only the data is missing.
+- [x] Re-run §5 on real data with 95% cluster-bootstrap CIs: first run 2026-12-02 (§8, `docs/thesis/results/study/`)
 - [ ] Compare against baselines: rule-based, single XGBoost, RF, LR. LR, RF, XGBoost, the ensemble and the live
-  score are compared in the same report.
+  score are compared (§8.1); the rule-based baseline is still missing.
+- [ ] Explain the ceiling (§8.4–8.5): single-group-only models, group-pair removals, and a device split
+  (people on phones vs desktop)
+- [ ] Report requests-naive separately from `requests.csv` (it sends no telemetry, so it is not in §8)
+- [ ] Compare results by `ui_version` (§2.19)
+- [ ] Optional: bot runs from a residential connection against a local deployment, to test the network
+  confound (the Azure server no longer exists)
 - [ ] Literature search for "novel" claims (§3)
 - [x] Remove stale duplicate files (see §4, packaging) — done 2026-10-02
 
@@ -1266,5 +1304,98 @@ mean 1.27 ms · p50 1.24 ms · p95 1.66 ms · p99 2.77 ms (target < 5 ms ✔)
 | 3 Methodology | §2 |
 | 4 Implementation | §4 |
 | 5 Experimental setup | §2.3, §5 setup |
-| 6 Results | §5 (synthetic, as a pilot) + real-data results |
-| 7 Discussion / threats to validity | §1 warning, §2.1, §2.3, §3 |
+| 6 Results | §5 (synthetic, as a pilot) + §8 (real data) |
+| 7 Discussion / threats to validity | §1 warning, §2.1, §2.3, §3, §8.5 |
+
+---
+
+## 8. Results — real study data (first run, 2026-12-02)
+
+Full output: `docs/thesis/results/study/` (`REPORT.md`, `results.json`, `roc_pr.png/.pdf`). Run on the study
+server just before it was deleted (§2.21): Python 3.12, scikit-learn 1.9.1, XGBoost 3.4.1, NumPy 2.5.5.
+Reproduce from the decrypted archive (from `packages/ml-engine`):
+```
+python scripts/study_analysis.py --export <export-final> --out ../../docs/thesis/results/study
+```
+Method as in §2.18: one row per page view (its final telemetry report), 5-fold CV grouped by participant,
+95% CIs from a cluster bootstrap over participants (1,000 resamples), recall at the threshold that flags at
+most 2% of human page views.
+
+**Sample.** 35 human participants (893 page views) and 35 bot runs (646 page views), 3,123 snapshots.
+The 5 requests-naive runs are not in the analysis: that mode sends no telemetry (`bots/http_study_bot.py
+--mode naive`), so it has no rows in `telemetry.csv` and shows up only in `requests.csv`.
+
+### 8.1 Detection at 2% FPR (subset `all`)
+
+| Model | AUC-ROC | PR-AUC | Recall @ 2% FPR |
+|---|---|---|---|
+| Logistic regression | 0.998 (0.994–1.000) | 0.983 (0.963–1.000) | 1.000 (1.000–1.000) |
+| Random forest | 1.000 | 1.000 | 1.000 |
+| XGBoost | 1.000 | 1.000 | 1.000 |
+| Stacked ensemble | 1.000 | 1.000 | 1.000 |
+| Live AEGIS score (trained on synthetic data only, no retraining) | 0.998 (0.994–1.000) | 0.998 (0.992–1.000) | 0.977 (0.911–1.000) |
+
+- Every tool reaches recall 1.00 with XGBoost: playwright and puppeteer in fast, stealth and human-like
+  mode, and requests-forger.
+- Subset `unflagged` (30 humans, without the 6 sessions that reported autofill, automation or assistive
+  tools, or an interruption in the closing survey): the same picture; live score recall 0.977 (0.869–0.997).
+- Subset `researcher_codes`: skipped. All 35 human participants used self-made tickets (§2.16), so no
+  human is left in it.
+- A CI of 1.000–1.000 only means the bootstrap found no errors to resample; with 35 + 35 participants it
+  does not mean the true error rate is zero.
+
+### 8.2 The live score at its default threshold
+
+The live score (the model trained on synthetic data and used during the study) ranks well on real data
+(AUC 0.998). At its default threshold of 50 it caught every bot, but **20.9% of human page views also scored
+50 or more** (22.8% in `unflagged`). At the threshold that flags 2% of human page views it still catches
+97.7% of bots. The study ran in monitor mode, so nobody was blocked.
+
+Reading: training on synthetic data transfers in **ranking**, but not in **operating point**. Before blocking
+anyone, the threshold has to be calibrated on real users of the site. This is the most practical finding of
+the run.
+
+### 8.3 Time to detection (XGBoost, every 15-second snapshot scored, threshold lets 2% of human snapshots through)
+
+| Bot sessions detected by | 5 s | 15 s | 30 s | 60 s | 120 s | 300 s |
+|---|---|---|---|---|---|---|
+| Share | 0.86 (30/35) | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+
+- Median time to detection: 0.245 s, i.e. most bots are caught on their first telemetry report.
+- **5 of 39 human sessions (12.8%) were flagged at least once.** A 2% false-alarm rate per snapshot
+  becomes about 13% per session over many snapshots. Report both numbers: the session figure is what a user
+  would feel if flagging led to a challenge.
+
+### 8.4 Ablation and unseen tools: a ceiling
+
+- Removing any one feature group (mouse, keyboard, scroll, touch, session, network, fingerprint) leaves AUC at
+  1.000 (lowest 0.99996 without network) and recall at 1.00.
+- Leave-one-tool-out: each of the 7 tools is detected with AUC 1.000 and recall 1.00 when no run of that tool
+  is in training.
+
+This is a ceiling effect. Several groups each separate the classes on their own, so taking one away changes
+nothing. It does **not** show that every group is unnecessary, or that behaviour alone would be enough.
+Single-group-only models and group-pair removals are needed to answer RQ2 and RQ3 (§6).
+
+### 8.5 Threats to validity: why the numbers are near perfect
+
+- **Network origin.** All bots ran from the study server's Azure datacenter IP; people came from home and
+  mobile networks. Network features (datacenter IP, header shape, request rate) can separate the classes by
+  origin rather than by behaviour. Removing the network group still gives 1.000, so it is not the only cue.
+- **Device (to check).** The bots used desktop Chromium at 1280×800 with a mouse; many people used phones with
+  touch. The presence of touch or mouse events alone may separate the classes. A device split is needed.
+- **Automation traces.** The fast and stealth bots carry headless and automation traces in the fingerprint.
+- **Bots.** Our own scripts only, 5 runs per configuration. No commercial bot services, residential proxies,
+  replay of real human traces, or AI browser agents.
+- **Labels.** Every human used a self-made ticket, so the human label is not invitation-checked; 6 human
+  sessions reported tools or interruptions (excluding them changes nothing).
+- **Size and scope.** 35 + 35 participants on one site with fixed tasks.
+- **UI change.** 9 sessions ran before the phone-keyboard fix (§2.19); results are not yet compared by
+  `ui_version`.
+
+**How to state it in the thesis:** in this study, with these bots, all four models separated people from bots
+at 2% FPR, and a model trained only on synthetic data reached AUC 0.998 without retraining. The separation
+probably rests on several easy cues (network origin, device type, automation traces), so it does not show
+robustness against stronger bots. The firm findings are the synthetic-to-real transfer in ranking, the need
+to calibrate the threshold on real users (§8.2), detection within seconds, and the session-level false-alarm
+rate (§8.3).
