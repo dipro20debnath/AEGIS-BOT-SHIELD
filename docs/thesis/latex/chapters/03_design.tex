@@ -1,0 +1,245 @@
+\chapter{System Design}
+\label{ch:design}
+
+This chapter describes what AEGIS BOT SHIELD does and why it is built that way. Chapter~\ref{ch:impl} covers how it
+was implemented and tested.
+
+\section{Design Goals}
+
+\begin{enumerate}[label=\textbf{G\arabic*.}, leftmargin=*]
+  \item \textbf{No CAPTCHA for ordinary users.} Most visitors should pass without noticing the detector; only
+  suspicious sessions get a challenge, and the challenge is computation, not a puzzle for the person.
+  \item \textbf{Defence in depth.} Independent layers (behaviour, session, network, browser, ML) so that a bot that
+  defeats one layer can still be caught by another.
+  \item \textbf{Privacy by design.} Record how a page is used, never what is typed.
+  \item \textbf{Low latency.} Under 5\,ms of added server time per request.
+  \item \textbf{One protocol, several servers.} The Node.js and Python servers and the edge worker must issue and
+  accept the same tokens and challenges.
+  \item \textbf{Explainable and measurable.} Every decision can be explained by its signals, and every claim is
+  backed by a test or a measurement.
+\end{enumerate}
+
+\section{Architecture}
+
+Figure~\ref{fig:arch} shows the components. A browser SDK runs on the protected page, an optional Cloudflare worker
+checks tokens at the edge, and middleware at the origin scores requests and telemetry. An ML service scores the
+50-feature vector, Redis optionally shares state between server processes, and a dashboard shows live decisions.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=3pt, thick, align=center, font=\small, minimum height=1.0cm, inner sep=5pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, color=metroGray},
+  lbl/.style={font=\scriptsize, color=metroGray, align=center}]
+  \node[box, fill=yellow!8, draw=yellow!50!black, text width=12.4cm] (sdk) at (0,0)
+    {\textbf{Browser: \code{@aegis/js-sdk}}\\ collectors (mouse, keyboard, scroll, touch) $\cdot$ headless and
+    anti-detect checks $\cdot$ device signals $\cdot$ scrypt proof-of-work solver (WebAssembly) $\cdot$ token handling};
+  \node[box, fill=orange!8, draw=orange!60!black, text width=12.4cm, below=0.75cm of sdk] (edge)
+    {\textbf{Edge (optional): Cloudflare Worker}\\ token verification (WebCrypto), rate limit per IP};
+  \node[box, fill=blue!6, draw=metroBlue!60, text width=12.4cm, below=0.75cm of edge] (origin)
+    {\textbf{Origin middleware}\\ Python \code{aegis\_shield} (FastAPI, Flask, Django) $\;|\;$ Node \code{@aegis/server-node}
+    (Express, Fastify) + \code{@aegis/core}\\ request signals $\cdot$ input checks $\cdot$ sessions $\cdot$ telemetry scoring
+    $\cdot$ challenges $\cdot$ tokens};
+  \node[box, fill=green!8, draw=accentGreen, text width=3.6cm, below left=0.8cm and -3.9cm of origin] (ml)
+    {\textbf{ML engine}\\ \code{aegis\_ml}: stacked ensemble};
+  \node[box, fill=red!6, draw=metroRed!60, text width=3.2cm, below=0.8cm of origin] (redis)
+    {\textbf{Redis} (optional)\\ nonces, rate windows, sessions};
+  \node[box, fill=gray!8, draw=metroGray, text width=3.6cm, below right=0.8cm and -3.9cm of origin] (dash)
+    {\textbf{Dashboard}\\ React; REST + WebSocket};
+  \draw[arr] ([xshift=-2cm]sdk.south) -- node[lbl, left]{telemetry, PoW,\\ \code{X-Aegis-Token}} ([xshift=-2cm]edge.north);
+  \draw[arr] ([xshift=2cm]edge.north) -- node[lbl, right]{token, 403\\ challenge/block} ([xshift=2cm]sdk.south);
+  \draw[arr] (edge) -- (origin);
+  \draw[arr] (origin.south -| ml.north) -- node[lbl, left]{50 features} (ml.north);
+  \draw[arr] (origin) -- (redis);
+  \draw[arr] (origin.south -| dash.north) -- (dash.north);
+\end{tikzpicture}
+\caption{Components of AEGIS BOT SHIELD.}
+\label{fig:arch}
+\end{figure}
+
+\section{Request Flow}
+
+A visit goes through four steps (Figure~\ref{fig:flow}):
+\begin{enumerate}
+  \item \textbf{Page request.} The middleware scores request-level signals (address type, rate, headers, input
+  patterns). Ordinary page loads are allowed and the SDK is served with the page.
+  \item \textbf{Telemetry.} The SDK sends behavioural and device features to the telemetry endpoint 3\,s after load,
+  then every 15\,s, and once more when the page is left. Reports are cumulative; the last one is marked final. The
+  server adds session and network features, scores the vector, and returns a signed token with the score and
+  verdict, together with an \code{aegis\_sid} session cookie.
+  \item \textbf{Protected action.} A sensitive request (log in, check out) must carry the token. The server verifies
+  its signature, expiry, user agent and session, fuses the token's score with the current request's signals, and
+  decides.
+  \item \textbf{Challenge.} If the decision is \emph{challenge}, the browser solves a memory-hard proof of work and
+  retries with a new token. A solved challenge turns \emph{challenge} into \emph{allow}; it never lifts a
+  \emph{block}.
+\end{enumerate}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\small,
+  life/.style={draw, rounded corners=2pt, fill=lightBg, minimum width=2.6cm, minimum height=0.7cm},
+  msg/.style={-{Stealth[length=2.2mm]}, thick},
+  note/.style={font=\scriptsize, align=left}]
+  \node[life] (b) at (0,0) {Browser + SDK};
+  \node[life] (m) at (6,0) {Middleware};
+  \node[life] (a) at (11,0) {Application};
+  \draw[dashed, metroGray] (b.south) -- ++(0,-7.4);
+  \draw[dashed, metroGray] (m.south) -- ++(0,-7.4);
+  \draw[dashed, metroGray] (a.south) -- ++(0,-7.4);
+  \draw[msg] (0,-1.0) -- node[above, note]{\code{GET /page}} (6,-1.0);
+  \draw[msg] (6,-1.4) -- node[above, note]{request signals $\rightarrow$ allow} (11,-1.4);
+  \draw[msg, metroGray] (6,-1.9) -- node[above, note]{page + SDK} (0,-1.9);
+  \draw[msg] (0,-2.8) -- node[above, note]{\code{POST /aegis/telemetry} (features)} (6,-2.8);
+  \draw[msg, metroGray] (6,-3.3) -- node[above, note]{token \{score, verdict\} + session cookie} (0,-3.3);
+  \draw[msg] (0,-4.3) -- node[above, note]{\code{POST /login} with \code{X-Aegis-Token}} (6,-4.3);
+  \node[note, right] at (6.1,-4.75) {verify token, fuse with request signals};
+  \draw[msg, metroRed] (6,-5.3) -- node[above, note]{403 challenge (score 50--79)} (0,-5.3);
+  \draw[msg] (0,-6.2) -- node[above, note]{scrypt proof of work $\rightarrow$ new token, retry} (6,-6.2);
+  \draw[msg, accentGreen] (6,-6.8) -- node[above, note]{allow} (11,-6.8);
+\end{tikzpicture}
+\caption{Request flow for a protected action that is challenged.}
+\label{fig:flow}
+\end{figure}
+
+\section{Signals and the 50-Feature Contract}
+\label{sec:features}
+
+Two kinds of evidence are used. \textbf{Rule signals} are computed per request or per session and each carries a value
+from 0 to 100 and a confidence (Table~\ref{tab:signals}). \textbf{ML features} form a fixed vector of 50 numbers
+defined once in \code{contracts/features.json}, which the SDK, both servers and the ML extractor read; tests fail if
+their keys, order or units disagree. Table~\ref{tab:featuregroups} summarises the groups and
+Appendix~\ref{app:features} lists every feature.
+
+\begin{table}[!htbp]
+\centering
+\caption{Rule-signal categories and where they are computed.}
+\label{tab:signals}
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.17\textwidth}Xp{0.2\textwidth}@{}}
+\toprule
+\textbf{Category} & \textbf{Examples} & \textbf{Computed by}\\
+\midrule
+Network & datacenter, VPN or Tor address; rate limits; residential-proxy heuristics & server\\
+Protocol & missing client hints, generic \code{Accept} on navigations, header order; TLS/HTTP2 and QUIC fingerprints & server\\
+Behavioural & straight paths, no micro-tremor, uniform typing, programmatic scroll; session patterns (timer-regular paging, ID enumeration, 4xx probing); honeypots & SDK + server\\
+Device & headless checks; anti-detect inconsistencies (UA vs.\ platform, WebGL vs.\ WebGPU, time zone) & SDK\\
+Reputation & threat lists (FireHOL, Spamhaus DROP, AbuseIPDB, Tor exits); known tool user agents & server\\
+Payload & XSS, SQL injection, CRLF, path traversal, prototype-pollution patterns & server\\
+ML & probability from the ensemble on the 50-feature vector & ML engine\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Feature groups of the ML contract.}
+\label{tab:featuregroups}
+\small
+\begin{tabularx}{\textwidth}{@{}l c l X@{}}
+\toprule
+\textbf{Group} & \textbf{Features} & \textbf{Source} & \textbf{Examples}\\
+\midrule
+Mouse & 15 & SDK & speed, acceleration, jerk, straightness, curvature, click precision, micro-tremor frequency, Fitts' law fit, pauses\\
+Keyboard & 10 & SDK & key hold (dwell) and gap (flight) times, typing speed, paste count, correction ratio, cadence entropy\\
+Scroll & 5 & SDK & speed, direction changes, maximum depth, event count, momentum ratio\\
+Touch & 5 & SDK & pressure, contact radius, swipe speed, tap count, multi-touch ratio\\
+Fingerprint & 5 & SDK & WebGL and canvas support, plugin count, headless flag and confidence\\
+Session & 5 & server & duration, request count, unique paths, time between requests, session reputation\\
+Network & 5 & server & VPN, Tor, datacenter and residential-proxy flags; IP reputation\\
+\midrule
+\textbf{Total} & \textbf{50} & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Scoring and Decisions}
+
+\subsection{Fusing rule signals}
+Within one category, signals are combined as a weighted mean of value times confidence. Across categories, scores
+are combined by \emph{noisy-OR}:
+\begin{equation}
+  \text{score} = 100 \cdot \Bigl(1 - \prod_{c}\bigl(1 - s_c/100\bigr)\Bigr),
+  \label{eq:noisyor}
+\end{equation}
+where $s_c$ is the score of category $c$. Noisy-OR treats layers as independent evidence, so adding a layer can only
+raise the score; two independent scores of 50 give 75. An earlier weighted average had the opposite property: a weak
+hint in one layer \emph{lowered} a decisive one in another (a honeypot hit of 98 plus a weak header hint gave 60,
+``challenge'' instead of ``block''). Independence is an assumption: correlated layers, such as a datacenter address
+and a headless browser, are over-counted. Decisive signals, such as a headless browser at 85 or more, receive a fixed
+boost.
+
+\subsection{The ML score}
+The ML engine is a stacked ensemble~\cite{wolpert1992}: XGBoost~\cite{chen2016}, a random forest~\cite{breiman2001} and
+logistic regression as base models, combined by a logistic-regression meta-model trained on their out-of-fold
+predictions. Its probability is fused with the rule score by noisy-OR. In the Python server the probability is first
+rescaled so that the model's own decision threshold maps onto the challenge threshold.
+
+\subsection{Decision thresholds}
+A score of 80 or more blocks; 50 to 79 challenges; below 50 allows. In \emph{monitor} mode nothing is denied and the
+would-be verdict is only recorded, which is how the study in Chapter~\ref{ch:method} was run.
+
+The ML model's own threshold is chosen for a false-positive budget, because blocking a person costs more than
+missing a bot. Tuning a threshold exactly at a 2\% budget overshoots it on unseen data, so the threshold is set where
+held-out FPR is at most 1.5\%, using out-of-fold predictions on the training split plus the validation split
+(about 2,100 humans). Table~\ref{tab:threshold} compares tuning methods over five seeds on synthetic data.
+
+\begin{table}[!htbp]
+\centering
+\caption{Threshold tuning methods on synthetic data, five seeds.}
+\label{tab:threshold}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Tuning method} & \textbf{Test FPR, mean $\pm$ sd (max)} & \textbf{Test recall}\\
+\midrule
+Fixed 0.5 & 2.45\% $\pm$ 0.62 (3.47\%) & 96.32\%\\
+Validation split only, 2\% & 2.40\% $\pm$ 1.00 (3.47\%) & 96.00\%\\
+Out-of-fold, 2\% & 2.24\% $\pm$ 0.62 (3.20\%) & 95.89\%\\
+\textbf{Out-of-fold, 1.5\% (chosen)} & \textbf{1.71\% $\pm$ 0.62 (2.67\%)} & \textbf{95.25\%}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Even with the margin a single run can exceed 2\% (2.67\%), which is why results on real data are reported with
+confidence intervals.
+
+\section{Tokens and Sessions}
+
+A token has the form \code{AEGIS.v1.<sealed claims>.<signature>}: the claims are encrypted with AES-256-GCM and
+signed with HMAC-SHA256. They hold the session id, score, verdict, a hash of the user agent, issue and expiry times
+and a nonce, and, after a challenge, flags for a solved proof of work and for telemetry. The default lifetime is
+300\,s. A token presented with another user agent or another session cookie is ignored and scored as risk, so a token
+harvested in one browser cannot be replayed from another client. Sessions live in memory or in Redis for 30 minutes
+of inactivity.
+
+\section{The Proof-of-Work Challenge}
+
+The challenge replaces the CAPTCHA. The server issues an HMAC-signed challenge that expires after 120\,s; the browser
+must find a nonce such that
+\[
+  \mathrm{scrypt}(\mathit{challenge}\,{:}\,\mathit{nonce},\ \mathit{seed};\ N{=}4096,\ r{=}8,\ p{=}1)
+\]
+has at least 4 leading zero bits.
+Each attempt needs 4\,MiB of memory and 16 attempts are expected. Three rules keep it from becoming a bypass:
+\begin{itemize}
+  \item a solved challenge turns \emph{challenge} into \emph{allow}, never \emph{block} into \emph{allow};
+  \item a token from a challenge unlocks a token-required path only if the session also sent telemetry, so a bot
+  cannot pay a fraction of a second of CPU to skip the behavioural layer;
+  \item each challenge id is spent before verification, so one challenge costs the server at most one verification.
+\end{itemize}
+
+\section{Privacy by Design}
+\label{sec:privacy-design}
+
+The keyboard collector records only timings and a key \emph{category} (character, space, Backspace and so on),
+never which key was pressed. The SDK sends aggregates, not raw events. The servers do not store IP addresses or the
+raw user agent; a session keeps request times, paths and scores only. The SDK makes no network request of its own
+beyond the protected site, asks for no permission, and does not probe the visitor's local network: earlier versions
+of the headless detector did both, and they were removed (Section~\ref{sec:impl-bugs}).
+
+\section{Explainability}
+
+For every scored request the XGBoost component can be explained with TreeSHAP~\cite{lundberg2020}, computed with
+XGBoost's built-in contributions in about 1.8\,ms. The rule signals that fired are recorded with their values, so an
+operator can answer ``why was this session challenged?'' from the decision log or the dashboard.

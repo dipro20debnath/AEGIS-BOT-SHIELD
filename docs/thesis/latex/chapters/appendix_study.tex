@@ -1,0 +1,79 @@
+\chapter{Study Materials and Reproducibility}
+\label{app:study}
+
+\section{Consent}
+Participants read the information sheet in Bangla or English, shown word for word on the website
+(Figure~\ref{fig:consent}), and ticked four required boxes and one optional box. The required boxes read: ``I have read the
+information above and could ask questions''; ``I understand that summary numbers about how I use this website are
+recorded, not what I type''; ``I understand that I can stop at any time and ask for my data to be deleted''; and ``I
+am 18 years or older and agree to take part.'' The optional box allows the timing of individual mouse movements, key
+presses and scrolling to be recorded (positions and times only, never which key or what is typed). The
+full sheets are in \code{docs/thesis/irb/consent\_bn.md} and \code{consent\_en.md} of the repository; the website's
+boxes are tested to match the documents word for word.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/02_consent_bn.png}
+\caption{The consent page in Bangla.}
+\label{fig:consent}
+\end{figure}
+
+\section{Surveys}
+\textbf{Before the tasks} (all optional, ``Prefer not to say'' allowed): age group; device (desktop computer, laptop, phone, tablet);
+pointing device; how often the participant uses a web browser; keyboard language; handedness.
+
+\textbf{After the tasks} (all optional): Did the browser or a password manager fill in any fields? Were any automation
+tools used? Were any assistive tools used? Was the participant interrupted? How easy were the tasks?
+
+\section{Data Not Collected}
+No names, IP addresses, full user-agent strings, header values, typed text (search words, form contents, reviews),
+key identities, screenshots, recordings, camera, microphone, location or clipboard content, and nothing from outside
+the study website.
+
+\section{Checkout Task}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/09_task5_checkout.png}
+\caption{Task 5: invented delivery details to copy from the task bar; there are no payment fields.}
+\label{fig:checkout}
+\end{figure}
+
+\section{Reproducing the Results}
+All code is in the public repository \url{https://github.com/dipro20debnath/AEGIS-BOT-SHIELD}. The real dataset is
+not published; it is kept encrypted by the researcher, and only aggregate results appear here.
+
+The commands below reproduce each stage (paths are relative to the repository root).
+
+\begin{small}
+\begin{verbatim}
+# Synthetic experiment
+cd packages/ml-engine
+python scripts/thesis_experiment.py \
+       --out ../../docs/thesis/results/synthetic
+
+# Model comparison, SHAP and raw-trajectory models
+python scripts/phase_c_experiment.py
+python scripts/phase_c_seed_robustness.py
+
+# Study export (on the study server)
+python -m aegis_study export --out <dir> --no-parquet
+
+# Study analysis
+cd packages/ml-engine
+python scripts/study_analysis.py --export <dir> \
+       --out ../../docs/thesis/results/study
+
+# Dry run without real data (its numbers are not results)
+python scripts/study_analysis.py --simulate --out <dir>
+
+# Bots against a local copy of the study site
+python bots/http_study_bot.py --mode forger \
+       --target <url> --codes <file>
+node bots/study_bot.mjs --driver playwright --mode human \
+     --target <url> --codes <file>
+\end{verbatim}
+\end{small}
+
+Aggregate outputs of the study analysis (\code{REPORT.md}, \code{results.json} and the ROC/PR figure) are in
+\code{docs/thesis/results/study/}; the decisions behind every step are recorded in \code{docs/thesis/THESIS\_NOTES.md}.

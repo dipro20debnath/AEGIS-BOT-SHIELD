@@ -1,0 +1,41 @@
+\chapter{Conclusion and Future Work}
+\label{ch:conclusion}
+
+\section{Conclusion}
+
+This thesis set out to tell people from bots on the web without a CAPTCHA, and to measure honestly how well that
+works with real users. It built AEGIS BOT SHIELD, an open-source detector that combines behavioural, session, network
+and browser evidence behind one 50-feature contract, with middleware for Node.js and Python, a browser SDK, an edge
+worker and a stacked-ensemble ML engine. The detector adds about 0.2\,ms of rule processing and 1.2\,ms of ML time per
+request, replaces the CAPTCHA with a memory-hard proof of work, and is covered by 450 automated tests.
+
+On synthetic data the detector reached AUC 0.996 with 1.3\% of humans flagged, and showed why layers matter: a
+behaviour-only model caught 5\% of replay bots, the full model 77\%. A study with real people in Bangladesh then
+produced a labelled dataset of 35 human participants (30 completing all tasks) and 40 bot runs. With participant-grouped
+evaluation, all models separated people from the telemetry-sending bots at a 2\% false-alarm budget, and the model
+trained only on synthetic data reached AUC 0.998 without retraining.
+
+The most useful findings are not the perfect scores, which rest on easy cues such as the bots' datacenter origin, but
+three lessons that hold regardless: synthetic training transfers in ranking but its default threshold flagged 20.9\%
+of human page views, so thresholds must be calibrated on real users; a 2\% page-level budget meant 12.8\% of human
+sessions were flagged at least once, so friction must be budgeted per session; and behavioural data must be evaluated
+with splits grouped by person. Along the way, measurement exposed engineering failures that unit tests had missed,
+from a silently broken ML pipeline to an availability rule that turned a database outage into a security bypass.
+
+\section{Future Work}
+
+\begin{enumerate}
+  \item \textbf{Explain the ceiling.} Train models on single feature groups and on pairs of groups, and split the
+  human data by device (phone versus computer), to find which cues actually separate the classes.
+  \item \textbf{Remove the network confound.} Repeat the bot runs from residential connections, through residential
+  proxies, and on phone emulation, so that bots and people share origin and device types.
+  \item \textbf{Stronger bots.} Test commercial anti-detect browsers, replay of real human traces, and AI browser
+  agents that operate a real browser on a user's behalf.
+  \item \textbf{More and better-labelled participants.} Recruit through researcher-issued codes so that the planned
+  invitation-checked analysis can be run, and include more phone users and Bangla typing.
+  \item \textbf{Session-level decisions.} Design and evaluate a decision rule that budgets false alarms per session,
+  for example by requiring persistent evidence before a challenge.
+  \item \textbf{Sequence models on real data.} The study kept raw event timings for 64 consenting sessions; use them to
+  test whether the trajectory models of Chapter~\ref{ch:results} generalise to real people.
+  \item \textbf{Publication.} Prepare a conference paper with the results and the threats to validity reported here.
+\end{enumerate}

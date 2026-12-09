@@ -1,0 +1,165 @@
+\documentclass[12pt, a4paper, oneside]{report}
+
+% ============================================================
+% AEGIS BOT SHIELD — B.Sc. thesis
+% Build: latexmk -pdf thesis.tex   (or pdflatex thesis.tex twice)
+% Style follows docs/thesis_proposal.tex.
+% ============================================================
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[top=1in, bottom=1in, left=1.25in, right=1in]{geometry}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{amsmath, amssymb}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{tocloft}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+% ------------------------------------------------------------
+% Colours (same as the proposal)
+% ------------------------------------------------------------
+\definecolor{metroRed}{RGB}{200, 30, 30}
+\definecolor{metroBlue}{RGB}{0, 60, 120}
+\definecolor{metroGray}{RGB}{80, 80, 80}
+\definecolor{lightBg}{RGB}{245, 247, 250}
+\definecolor{accentGreen}{RGB}{34, 139, 34}
+
+\hypersetup{
+  colorlinks=true, linkcolor=metroBlue, urlcolor=metroRed, citecolor=metroBlue,
+  pdfauthor={Gobindo Debnath Dipro},
+  pdftitle={AEGIS BOT SHIELD: Telling People from Bots on the Web with Behavioural and Network Signals},
+  pdfsubject={B.Sc. Thesis, Department of CSE, Metropolitan University, Sylhet},
+}
+
+% ------------------------------------------------------------
+% Spacing
+% ------------------------------------------------------------
+\setstretch{1.4}
+\setlength{\parskip}{5pt plus 1pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\setlist{itemsep=2pt, topsep=4pt, parsep=1pt}
+\captionsetup{font=small, labelfont={bf,color=metroBlue}}
+\renewcommand{\arraystretch}{1.15}
+
+% ------------------------------------------------------------
+% Headings (blue with a red rule, as in the proposal)
+% ------------------------------------------------------------
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{metroBlue}}
+  {\large\textcolor{metroRed}{CHAPTER \thechapter}}
+  {4pt}
+  {\LARGE}
+  [\vspace{2pt}{\color{metroRed}\rule{\textwidth}{0.8pt}}]
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}
+  {\large\bfseries\color{metroBlue}}{\thesection}{0.6em}{}
+\titleformat{\subsection}
+  {\normalsize\bfseries\color{metroGray}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}
+  {\normalsize\bfseries\itshape\color{metroBlue!80}}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{8pt}{3pt}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+% ------------------------------------------------------------
+% Header and footer
+% ------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.2pt}
+\fancyhead[L]{\small\textcolor{metroGray}{\textit{AEGIS BOT SHIELD}}}
+\fancyhead[R]{\small\textcolor{metroGray}{\textit{\nouppercase{\leftmark}}}}
+\fancyfoot[C]{\small\textcolor{metroGray}{\thepage}}
+\fancyfoot[R]{\small\textcolor{metroGray}{Metropolitan University, Sylhet}}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\textcolor{metroGray}{\thepage}}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+}
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter.\ #1}{}}
+
+% ------------------------------------------------------------
+% Small helpers
+% ------------------------------------------------------------
+\newcommand{\aegis}{AEGIS}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\findingbox}[2]{%
+  \begin{center}
+  \fcolorbox{metroBlue!40}{lightBg}{%
+  \begin{minipage}{0.94\textwidth}
+  \vspace{3pt}{\small\bfseries\color{metroBlue}#1}\par\vspace{2pt}{\small #2}\vspace{3pt}
+  \end{minipage}}
+  \end{center}}
+
+\begin{document}
+
+% ============================================================
+% FRONT MATTER
+% ============================================================
+\pagenumbering{roman}
+\input{chapters/00_frontmatter}
+
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+\input{chapters/00_abbreviations}
+
+% ============================================================
+% MAIN MATTER
+% ============================================================
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/01_introduction}
+\input{chapters/02_background}
+\input{chapters/03_design}
+\input{chapters/04_implementation}
+\input{chapters/05_methodology}
+\input{chapters/06_results}
+\input{chapters/07_discussion}
+\input{chapters/08_conclusion}
+
+% ============================================================
+% REFERENCES
+% ============================================================
+\input{chapters/references}
+
+% ============================================================
+% APPENDICES
+% ============================================================
+\appendix
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{metroBlue}}
+  {\large\textcolor{metroRed}{APPENDIX \thechapter}}
+  {4pt}
+  {\LARGE}
+  [\vspace{2pt}{\color{metroRed}\rule{\textwidth}{0.8pt}}]
+\input{chapters/appendix_features}
+\input{chapters/appendix_study}
+
+\end{document}

@@ -1,0 +1,107 @@
+\chapter{Discussion}
+\label{ch:discussion}
+
+\section{Answers to the Research Questions}
+
+\subsection*{RQ1: Separation at a 2\% false-alarm budget}
+On the real data, every model separated the 35 human participants from the 35 telemetry-sending bot runs: AUC
+0.998--1.000 and recall 1.00 at 2\% FPR (Table~\ref{tab:real-models}). On synthetic data the ensemble reached AUC 0.996
+with 1.3\% of humans flagged. \emph{Answer:} in this study, with these bots, the combined signals separate people from
+bots at the budget. Section~\ref{sec:threats} explains why this does not yet show that the detector would hold against
+stronger bots.
+
+\subsection*{RQ2: Which signal group contributes most}
+On synthetic data, no group was enough on its own (behaviour alone caught 80\% at 2\% FPR, against 96\% with all
+groups), network features were the largest unique contributor, and replay bots escaped a behaviour-only model
+almost entirely (5.0\%). On the real data the one-group-removed ablation reached a ceiling (Table~\ref{tab:ablation-real}),
+so it cannot rank the groups. \emph{Answer:} partly answered. The synthetic evidence supports the layered design; the
+real data show that several groups each suffice for the bots studied, and single-group models are needed to say which
+matters most.
+
+\subsection*{RQ3: Transfer from synthetic data and unseen tools}
+The model trained only on synthetic data ranked real people and bots almost perfectly (AUC 0.998) and caught 97.7\%
+of bots once its threshold was set on real people. At its default threshold it flagged 20.9\% of human page views
+(Figure~\ref{fig:threshold}). Every telemetry-sending bot tool was detected when held out of training. On synthetic
+data, by contrast, unseen replay bots (0.36--0.47) and unseen B\'ezier trajectories ($\approx0$) were largely missed.
+\emph{Answer:} synthetic training transfers in \textbf{ranking} but not in \textbf{operating point}; the threshold must
+be calibrated on real users. The unseen-tool result on real data is encouraging but limited to our own tools.
+
+\subsection*{RQ4: Time to detection and latency}
+86\% of bot sessions were caught within 5\,s and all within 15\,s, with a median of 0.245\,s
+(Figure~\ref{fig:ttd}). The rule pipeline adds about 0.2\,ms of server time per request and the ML model 1.24\,ms at
+the median (Tables~\ref{tab:latency} and~\ref{tab:load}). \emph{Answer:} detection needs at most one or two telemetry
+reports for the bots studied, and the cost per request is far below the 5\,ms goal. The price is on the human side:
+12.8\% of human sessions were flagged at least once.
+
+\section{Why the Real-Data Results Are Near Perfect}
+\label{sec:threats}
+
+Perfect separation with 35 + 35 participants calls for an explanation rather than a celebration. Several easy cues
+are each sufficient for the bots in this study:
+\begin{itemize}
+  \item \textbf{Network origin.} All bot runs started from the study server's Azure datacenter address, while people
+  connected from home and mobile networks. Network features (datacenter address, header shape, request rate) can
+  separate the classes by \emph{origin} rather than by \emph{behaviour}. Removing the network group still gave AUC
+  1.000, so it is not the only cue.
+  \item \textbf{Device.} The bots used desktop Chromium at $1280\times800$ with a mouse; many participants used phones
+  with touch. The presence of touch or mouse events alone may separate the classes. A split by device was not part of
+  the planned analysis and remains to be done.
+  \item \textbf{Automation traces.} The fast and stealth bots carry headless and automation traces in the
+  fingerprint.
+  \item \textbf{The bots.} They are the researcher's own scripts, five runs per configuration. Commercial bot
+  services, residential proxies, replay of recorded human traces and AI browser agents were not tested, and the
+  human-like mode is a scripted approximation, not a bot farm.
+\end{itemize}
+
+Other threats to validity:
+\begin{itemize}
+  \item \textbf{Labels.} Every human used a self-made ticket, so the human label is not checked against an invitation
+  list and the planned researcher-codes-only analysis could not be run. Six human sessions reported tools or
+  interruptions; excluding them changed nothing.
+  \item \textbf{Sample and scope.} A convenience sample of 35 people, mostly students, on one site with fixed tasks
+  and copy typing shown on screen. Bangla typing was recorded only as composition events.
+  \item \textbf{Interface change.} Nine sessions ran before the phone-keyboard fix; results were not yet compared by
+  interface version.
+  \item \textbf{Interval estimates.} Intervals at exactly 1.000 come from a bootstrap with no errors to resample and
+  understate uncertainty.
+\end{itemize}
+
+The responsible reading is therefore: \emph{in this study, with these bots, the detector separated people from bots
+at a 2\% false-alarm budget; the separation probably rests on several easy cues, so it does not demonstrate robustness
+against stronger bots.} The firmer findings, which do not depend on the bots being weak, are the transfer result, the
+need to calibrate the threshold, the speed of detection and the session-level false-alarm rate.
+
+\section{Practical Implications}
+
+\begin{enumerate}
+  \item \textbf{Calibrate before enforcing.} A model trained on synthetic data can be deployed in monitor mode to
+  collect scores from real users, and its thresholds set from those scores before anyone is challenged. AEGIS's monitor
+  mode supports exactly this, and the study shows why it is necessary: the default threshold would have challenged a
+  fifth of human page views.
+  \item \textbf{Budget false alarms per session, not per page.} A 2\% page-level budget produced about 13\% of
+  sessions with at least one flag. A deployment should require persistent evidence (for example several flagged
+  reports) or challenge only at sensitive actions such as login and checkout.
+  \item \textbf{Keep the challenge soft.} The proof of work costs a person a fraction of a second on a laptop and is
+  never a puzzle, so a false positive costs little; but it also does not stop a determined bot (Table~\ref{tab:pentest}).
+  \item \textbf{Group by person when evaluating.} Results from row-split evaluations of behavioural data should be
+  treated with suspicion; the simulation in Section~\ref{sec:protocol} shows how much a row split can overstate.
+\end{enumerate}
+
+\section{Relation to Previous Work}
+
+The synthetic result that behaviour alone cannot catch replay bots, while network and fingerprint evidence recovers
+most of them, agrees with Iliou et al., who found that combining web logs with mouse biometrics catches advanced bots
+that either source misses~\cite{iliou2021}. The ease with which fingerprint and network signals caught our stealth bots
+matches Vastel et al.\ and Azad et al., who found such signals effective against basic and moderately disguised bots
+but weak against determined adversaries~\cite{vastel2020,azad2020}; our self penetration test showed the same limit
+(Table~\ref{tab:pentest}). Unlike BeCAPTCHA-Mouse, which decides from one trajectory~\cite{acien2022}, AEGIS decides from
+aggregates over a page view and adds non-behavioural layers; unlike the closed services studied by Azad et
+al.~\cite{azad2020}, every decision and every number here can be inspected and reproduced.
+
+\section{Reflection on Ethics}
+
+The study collected no names, IP addresses or typed text in its database, and its privacy rules were enforced by
+tests. The one deviation, a default web-server access log that recorded IP addresses and search words outside the
+database, shows that privacy rules must cover the whole deployment, not only the application code: it was found by
+reviewing the running server, not by the application's tests. It was fixed within a day, never used, and is reported
+here as a deviation from the protocol.

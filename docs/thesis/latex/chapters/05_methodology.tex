@@ -1,0 +1,215 @@
+\chapter{Experimental Methodology}
+\label{ch:method}
+
+The detector was evaluated in two stages. A \textbf{synthetic experiment} checked that the pipeline works and showed
+where the weak spots are, on data whose distributions we designed. A \textbf{study with real users} then measured the
+detector on volunteers and on bots doing the same tasks on a purpose-built website. Only the second stage is evidence
+about real-world accuracy.
+
+\section{Synthetic Experiment}
+\label{sec:synthetic-method}
+
+\subsection{Data generator}
+The generator (\code{aegis\_ml/training/synthetic\_generator.py}) produces 50-feature sessions. Humans are 70\%
+desktop (mouse, no touch) and 30\% mobile (touch, no mouse); 20\% never type and 10\% leave after one page; 8\% use a
+VPN, 3\% come from a datacenter address (for example, a corporate network) and 2\% are falsely marked as residential
+proxies. Five bot types appear in equal shares (Table~\ref{tab:bottypes}).
+
+\begin{table}[!htbp]
+\centering
+\caption{Synthetic bot types.}
+\label{tab:bottypes}
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.2\textwidth}p{0.25\textwidth}X@{}}
+\toprule
+\textbf{Type} & \textbf{Models} & \textbf{Main tells}\\
+\midrule
+Simple script & \code{requests}, \code{curl} & no JavaScript, so no behaviour; empty fingerprint; datacenter address\\
+Crawler & Scrapy & no JavaScript; many distinct paths; high request rate\\
+Headless browser & Selenium, basic Puppeteer & straight fast mouse; uniform typing; headless flags (70\%)\\
+Sophisticated bot & Puppeteer stealth + B\'ezier cursor & human-like with small shifts; residential proxy (60\%)\\
+Replay bot & recorded human traces in an anti-detect browser & behaviour drawn from the human distribution; only session, network, fingerprint and a device mismatch (25\%) differ\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Protocol}
+2,500 humans and 2,500 bots (seed 42) were split 70/15/15, stratified. Results are reported on the 750-session test
+set and by 5-fold cross-validation. A fresh test set (seed 1042) measured recall per bot type. Four models (logistic
+regression, random forest, XGBoost and the stacked ensemble) were compared on identical folds with stratified
+bootstrap intervals and paired differences; feature groups were ablated both by removal (``without X'') and alone
+(``only X''); and each bot type was held out of training in turn. A separate simulator of raw mouse trajectories
+(minimum jerk~\cite{flash1985}, Fitts' law~\cite{fitts1954}, tremor and overshoot for humans; linear, teleporting,
+B\'ezier, humanised and replay bots) compared feature models with 1D-CNN and Conv-LSTM sequence models over three
+seeds. The software was Python 3.11, scikit-learn 1.9.1, XGBoost 3.2.0 and NumPy 2.4.
+
+The separability of synthetic data is set by the generator's parameters, so these numbers show what the pipeline can
+do on data like ours, not how real people and bots behave.
+
+\section{Study with Real Users}
+\label{sec:study-method}
+
+\subsection{The study website}
+The study website is a small test shop (source in \code{study/}). Participants and bots go through the same flow:
+consent, a short survey, six tasks shown one at a time in a bar at the top of the page, a closing survey, and a
+thank-you page. The six tasks are:
+\begin{enumerate}
+  \item log in with a dummy username and password shown on the screen;
+  \item search for a given product and open it;
+  \item find the cheapest product rated 4.0 or more in a category and add it to the cart;
+  \item set a quantity in the cart and remove an item;
+  \item copy invented delivery details into a checkout form and write a one-sentence delivery note;
+  \item write a one- or two-sentence review of a product and give stars.
+\end{enumerate}
+Each session gets random targets (credentials, product, category, address), so labels are certain and humans and bots
+do the same things; otherwise a classifier could learn \emph{what} was done instead of \emph{how}. The tasks cover
+every feature group and both copy typing (credentials, address) and free composition (note, review). Completion is
+checked on the server; typed text is compared with the target and then discarded. Figure~\ref{fig:site} shows two
+task pages.
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[t]{0.62\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{figures/05_task1_login.png}
+  \caption{Task 1 on a computer: the task bar shows the dummy credentials.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.3\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{figures/14_phone_task1_login.png}
+  \caption{The same task on a phone.}
+\end{subfigure}
+\caption{The study website.}
+\label{fig:site}
+\end{figure}
+
+The detector ran in \textbf{monitor mode}: it never blocked or challenged anyone, so every participant had the same
+conditions, while the dataset still records the verdict the detector \emph{would} have given. The SDK sent
+telemetry 3\,s after each page loaded, then every 15\,s, and when the page was left; each report is cumulative, which
+allows a ``detection after $t$ seconds'' analysis. For each request the server also kept metadata without values:
+header names and order, route patterns and the detector's request score, but no header values, IP addresses or query
+strings.
+
+\subsection{Participants and consent}
+Adults aged 18 or over were invited through class notices and personal messages; participation was voluntary,
+unpaid and had no effect on marks. This is a convenience sample of students and acquaintances. Each participant used
+a random study code (\code{H-...}), either handed out by the researcher or made with one button on the consent page
+(a ``self-made ticket''); the kind of code was stored so results could be reported for researcher-issued codes
+alone. The participant chose Bangla or English, read the information sheet word for word, and ticked four required
+consent boxes; a fifth, optional box allowed raw event timings to be kept. Nothing was recorded before consent. A
+survey asked, all optionally, for age group, device, pointing device, browsing frequency, keyboard language and
+handedness; the closing survey asked about autofill or password managers, automation tools, assistive tools,
+interruptions and task difficulty, to identify sessions that may not represent ordinary use.
+
+\subsection{Ethics and data protection}
+\label{sec:ethics}
+No ethics-committee review applies to this B.Sc.\ thesis at Metropolitan University (noted on 16 October 2026).
+The study nevertheless followed the usual safeguards:
+\begin{itemize}
+  \item informed consent in the participant's language, with every task skippable and withdrawal possible at any
+  time by giving the study code;
+  \item data minimisation: no IP addresses, raw user agents, header values or typed text were stored; raw timings
+  only with separate consent, and with key categories only, never key identities;
+  \item pseudonymity: the exported dataset identifies participants by a salted hash of the code;
+  \item tests that enforce these rules, for example a test that searches the whole decompressed database for strings
+  typed into the shop and fails if any is found;
+  \item publication of aggregate results only.
+\end{itemize}
+\textbf{One deviation} occurred: the web server inside the study container initially wrote its default access log,
+which held each participant's IP address and the URL, including search words typed into the shop. It was found on 19
+November 2026 and turned off the same day; the log was never copied, exported or analysed, and redeploying the
+container deleted it. The database, exports and backups never held these values. The fix is covered by a test.
+
+\subsection{Deployment}
+The site ran from 3 November to 2 December 2026 on a Microsoft Azure virtual machine (Standard D2s v5: 2 vCPU, 8\,GB)
+in the Central India region, with Ubuntu 24.04, Docker and the Caddy web server for HTTPS. A daily job backed up the
+database on the server. After a pilot, phone users reported that the task bar scrolled out of view when the keyboard
+opened on Android; the fix went live on 13 November. Every session stores the layout version, so the 9 sessions
+recorded before the fix (\code{ui\_version} 2026-10-16.2) can be separated from the 70 recorded after it
+(2026-11-13.1).
+
+\subsection{Bot runs}
+The researcher ran 40 bot sessions, five for each of eight tool configurations (Table~\ref{tab:botconfigs}), against
+the study site only, each with its own bot code (\code{B-...}) so that every run is a separate group in the analysis.
+All bot runs started from the study server itself, so they came from a datacenter address; this is a confound
+discussed in Section~\ref{sec:threats}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Bot configurations in the study (5 runs each).}
+\label{tab:botconfigs}
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.25\textwidth}X@{}}
+\toprule
+\textbf{Configuration} & \textbf{Behaviour}\\
+\midrule
+requests, naive & Python \code{requests} with library-default headers; no JavaScript and no telemetry\\
+requests, forger & Chrome-like headers and cookies; one hand-written human-like telemetry report per page; waits about 10\,s on each page\\
+Playwright / Puppeteer, fast & headless; clicks the centre of each element; instant typing\\
+Playwright / Puppeteer, stealth & automation flag hidden, Chrome user agent (Puppeteer with \code{puppeteer-extra-plugin-stealth}~\cite{stealthplugin}); centre clicks; constant typing delay\\
+Playwright / Puppeteer, human-like & headed browser under a virtual display; B\'ezier mouse paths with jitter, varied click points, reading pauses, wheel scrolling, irregular typing with occasional typos corrected by Backspace\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Each human-like run draws its speed, typo rate, key hold and gap ranges and reading pauses from a seeded random
+generator, and the seed and parameters are logged, so a run can be reproduced. The ten human-like runs took 65 to
+102\,s to complete the six tasks, with typo rates between 0.2\% and 3.1\%. All 40 runs completed all six tasks.
+
+\subsection{Export and storage}
+On 2 December 2026 the data were exported (Table~\ref{tab:export}), packed together with a final database backup and
+the bot log into one 7z archive encrypted with AES-256 (file names encrypted too), tested, and stored on the
+researcher's laptop and in a private cloud folder. The Azure resource group, including the database and its backups,
+was then deleted.
+
+\begin{table}[!htbp]
+\centering
+\caption{The exported study dataset.}
+\label{tab:export}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Item} & \textbf{Count}\\
+\midrule
+Sessions (human / bot) & 79 (39 / 40)\\
+People who finished all six tasks & 30\\
+Human participants with telemetry & 35\\
+Telemetry snapshots & 3,123\\
+Task records & 1,102\\
+Labelled / unlabelled requests & 10,443 / 168,477\\
+Sessions with raw events (events) & 64 (185,484)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Unlabelled requests are those without a study code, such as crawlers that found the public server; they are kept
+apart and not used.
+
+\section{Evaluation Protocol}
+\label{sec:protocol}
+
+All results on the real data come from one script, \code{study\_analysis.py} in \code{packages/ml-engine/scripts},
+run on the study server before it was deleted, with Python 3.12, scikit-learn 1.9.1, XGBoost 3.4.1 and NumPy 2.5.
+
+\begin{itemize}
+  \item \textbf{Unit of analysis.} One row is the final telemetry report of a page view.
+  \item \textbf{Splits.} Stratified 5-fold cross-validation \emph{grouped by participant}: all page views of one
+  person or one bot run are in the same fold.
+  \item \textbf{Operating point.} Recall is measured at the threshold that flags at most 2\% of human page views.
+  \item \textbf{Metrics.} AUC-ROC, PR-AUC and recall at 2\% FPR, for logistic regression, random forest, XGBoost, the
+  stacked ensemble, and the \emph{live score}: the synthetic-trained model used during the study, unchanged.
+  \item \textbf{Confidence intervals.} 95\% intervals from a cluster bootstrap with 1,000 resamples of participants
+  within each class~\cite{field2007}.
+  \item \textbf{Subsets.} All data; researcher-issued codes only; and without the human sessions flagged in the
+  closing survey.
+  \item \textbf{Ablation.} Each feature group removed in turn (XGBoost).
+  \item \textbf{Unseen tools.} Each bot tool left out of training and tested on its own runs.
+  \item \textbf{Time to detection.} Every 15-second snapshot is scored by models trained on other participants'
+  final rows, at the threshold that lets 2\% of human snapshots through. Reported: the share of bot sessions caught
+  by 5, 15, 30, 60, 120 and 300\,s, and the share of human sessions flagged at least once.
+\end{itemize}
+
+\findingbox{Why grouping matters}{In a test with 40 simulated people whose labels are random but whose rows share a
+personal pattern, row-wise 5-fold cross-validation reports AUC above 0.9, because the model memorises people.
+Participant-grouped cross-validation reports below 0.75, correctly showing there is nothing to learn. A row split on
+the real data would overstate accuracy in the same way.}

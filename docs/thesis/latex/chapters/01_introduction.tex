@@ -1,0 +1,109 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Background}
+
+A large part of the traffic that reaches a website is not sent by people. The 2025 Imperva Bad Bot Report, based on
+traffic in 2024, found that automated requests made up 51\% of all web traffic, the first time in a decade that
+they outnumbered human requests, and that malicious bots alone accounted for 37\%, up from 32\% the year
+before~\cite{imperva2025}. These bots take over accounts with stolen passwords, scrape prices and content, create
+fake accounts, hoard limited stock and probe applications for weaknesses. The OWASP Automated Threats handbook
+catalogues 21 such attack types, from credential stuffing (OAT-008) to scraping (OAT-011)~\cite{owasp_oat}.
+
+The usual defence is a CAPTCHA, a test meant to be easy for people and hard for programs~\cite{vonahn2003}. That
+premise no longer holds. In a study of 1,400 participants solving deployed CAPTCHAs, Searles et al.\ found that
+people take seconds to solve them and that bots are faster and more accurate~\cite{searles2023}. Plesner et al.\
+solved all of the reCAPTCHA v2 image challenges they tried with an off-the-shelf object detector~\cite{plesner2024},
+and paid solving services have long answered CAPTCHAs for a fraction of a cent each~\cite{motoyama2010}. A CAPTCHA
+therefore mainly taxes legitimate users. Commercial bot managers avoid the visible test by scoring requests in the
+background, but they are closed and paid, and independent evaluations found that most protected sites still fall to
+a determined bot~\cite{azad2020}.
+
+A different approach is to look at \emph{how} a page is used. People move a pointer along curved, uneven paths,
+pause to read, and type with irregular rhythm; simple automation clicks the centre of an element and types at a
+constant rate. Behavioural biometrics of this kind have been used to identify users from mouse
+movement~\cite{ahmed2007,shen2013} and keystroke timing~\cite{monrose2000,killourhy2009}, and to separate bots from
+people~\cite{iliou2021,acien2022}. On their own, however, behavioural signals can be imitated or replayed, while
+network and browser evidence (datacenter IP addresses, automation traces, header anomalies) catches simple bots
+cheaply but fails against residential proxies and stealth browsers~\cite{mi2019,vastel2020}. Combining the layers is
+the natural next step, and it needs to be measured on real people rather than assumed.
+
+\section{Problem Statement}
+
+The problems this thesis addresses are:
+\begin{enumerate}[label=\textbf{P\arabic*.}, leftmargin=*]
+  \item \textbf{CAPTCHAs cost people more than bots.} They add friction for every visitor and are solved by
+  machine learning and paid services.
+  \item \textbf{No open, combined detector.} Research prototypes usually study one signal family (mouse dynamics,
+  web logs or fingerprints). Commercial products combine them but cannot be inspected or evaluated independently.
+  \item \textbf{Evaluations on synthetic or unrealistic data.} Many results come from simulated sessions or from
+  rows split at random, which lets a model memorise individual users and overstates accuracy~\cite{kapoor2023}.
+  \item \textbf{No data from users in Bangladesh.} About nine in ten internet subscriptions in Bangladesh are
+  mobile~\cite{btrc}, yet there is no labelled human-versus-bot dataset collected from users there, on their own
+  phones and computers.
+\end{enumerate}
+
+\section{Research Questions}
+
+The thesis answers four research questions, fixed in the proposal approved before data collection:
+\begin{enumerate}[label=\textbf{RQ\arabic*.}, leftmargin=*]
+  \item How well does a model that combines behaviour (mouse, keyboard, scroll, touch) with network and browser
+  signals separate real users from bots, when no more than 2\% of humans may be wrongly flagged?
+  \item Which signal group contributes most, and which bot types escape when a group is missing?
+  \item Does a model trained on synthetic data transfer to real users, and how well does it detect bot tools it
+  has never seen?
+  \item How quickly, in seconds of browsing, can a bot be detected, and how much latency does detection add per
+  request?
+\end{enumerate}
+
+\section{Objectives}
+
+\begin{enumerate}[label=\textbf{O\arabic*.}, leftmargin=*]
+  \item Design and build an open-source detector that combines behavioural, session, network and browser signals,
+  with server middleware for Node.js and Python, a browser SDK and an ML engine, and no CAPTCHA.
+  \item Build a test website, consent process and bot scripts that produce a labelled dataset of real human and bot
+  sessions doing the same tasks.
+  \item Collect data from at least 30 volunteers and from bots of several tools and sophistication levels.
+  \item Evaluate the detector with participant-grouped cross-validation, participant-level confidence intervals, a
+  fixed 2\% false-alarm budget, feature-group ablation, unseen-tool tests and time to detection.
+\end{enumerate}
+
+\section{Contributions}
+
+\begin{enumerate}[label=\textbf{C\arabic*.}, leftmargin=*]
+  \item \textbf{An open-source multi-layer detector.} AEGIS BOT SHIELD combines a browser SDK, two interoperable
+  server implementations (Node.js and Python), a Cloudflare edge worker and a stacked-ensemble ML engine with a
+  50-feature contract shared by all components. It answers in about 1.2\,ms of ML time per request, replaces the
+  CAPTCHA with a memory-hard proof of work, and is covered by 450 automated tests (Chapters~\ref{ch:design}
+  and~\ref{ch:impl}).
+  \item \textbf{A labelled dataset from users in Bangladesh.} 35 human participants (30 of whom finished all six
+  tasks) and 40 bot runs from eight tool configurations, collected with informed consent and released only as
+  aggregate results (Chapter~\ref{ch:method}).
+  \item \textbf{A rigorous evaluation protocol}, packaged as one command: participant-grouped cross-validation,
+  cluster-bootstrap intervals, a fixed false-alarm budget, ablation, leave-one-tool-out tests, synthetic-to-real
+  transfer and time to detection (Chapter~\ref{ch:method}).
+  \item \textbf{Findings} (Chapters~\ref{ch:results} and~\ref{ch:discussion}): a model trained only on synthetic
+  data ranks real users and bots almost perfectly but its default threshold flags a fifth of human page views; a
+  2\% page-level false-alarm budget becomes about 13\% at the session level; and the near-perfect real-data
+  separation is explained by several easy cues, which the thesis reports as a threat to validity rather than as a
+  result.
+  \item \textbf{Engineering lessons} found by measurement, each fixed and covered by a test: a proof-of-work
+  policy hole that let bots skip the behavioural layer, an availability rule that turned a Redis outage into a
+  security bypass, and a memory-exhaustion attack through IP rotation (Chapter~\ref{ch:impl}).
+\end{enumerate}
+
+\section{Scope and Limitations}
+
+The study uses one test website with fixed tasks, a convenience sample of volunteers, and bots written by the
+researcher with common tools (Python \code{requests}, Playwright and Puppeteer). It does not include commercial bot
+services, residential proxies, replay of recorded human traces or AI browser agents. Bangla typing is recorded only
+as input-method composition events. These limits are discussed in Section~\ref{sec:threats}.
+
+\section{Thesis Organisation}
+
+Chapter~\ref{ch:background} reviews bots, CAPTCHAs, behavioural biometrics, fingerprinting and evaluation practice.
+Chapter~\ref{ch:design} describes the design of AEGIS BOT SHIELD and Chapter~\ref{ch:impl} its implementation,
+testing and the problems found while building it. Chapter~\ref{ch:method} sets out the synthetic experiments, the
+study with real users and the evaluation protocol. Chapter~\ref{ch:results} reports the results,
+Chapter~\ref{ch:discussion} answers the research questions and discusses threats to validity, and
+Chapter~\ref{ch:conclusion} concludes with future work.
