@@ -1,0 +1,218 @@
+\chapter{Implementation}
+\label{ch:impl}
+
+This chapter describes the packages, how they were tested, how the system performs, and the problems that only
+measurement revealed. Each problem in this chapter was fixed and is covered by a test.
+
+\section{Packages and Technologies}
+
+The system is a monorepo of seven packages and two shared contracts (Table~\ref{tab:packages}). Both servers
+implement the same protocol (token format, endpoints, challenge, decisions); tokens issued by one verify in the other
+and in the edge worker.
+
+\begin{table}[!htbp]
+\centering
+\caption{Packages of AEGIS BOT SHIELD.}
+\label{tab:packages}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{0.33\textwidth}p{0.12\textwidth}X@{}}
+\toprule
+\textbf{Package} & \textbf{Language} & \textbf{Role}\\
+\midrule
+\code{packages/js-sdk} & TypeScript & Browser SDK, built to one minified script (global \code{Aegis})\\
+\code{packages/core} & TypeScript & Rule engine, crypto, proof of work, input checks, state store, QUIC parser\\
+\code{packages/server-node} & TypeScript & Express, Fastify and plain \code{http} middleware; status API (REST, GraphQL, WebSocket, OpenAPI)\\
+\code{packages/server-python} & Python & \code{aegis\_shield}: FastAPI, Flask and Django middleware; in-process ML\\
+\code{packages/edge-cloudflare} & TypeScript & Cloudflare Worker: token check and rate limit at the edge\\
+\code{packages/ml-engine} & Python & \code{aegis\_ml}: features, models, training, evaluation, inference service\\
+\code{packages/dashboard} & TypeScript, React & Operator dashboard with a live feed\\
+\code{contracts/} & JSON & \code{features.json} (50 features) and \code{openapi.json} (HTTP API), enforced by tests\\
+\code{study/}, \code{bots/} & Python, JS & Data-collection website and the bot scripts (Chapter~\ref{ch:method})\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Browser SDK}
+
+The SDK attaches passive listeners for pointer, key, scroll, wheel and touch events and summarises them into the
+SDK's 40 features. It also runs headless and anti-detect checks. The anti-detect detector looks for combinations a
+real device cannot produce, such as a Windows user agent with a Mac platform, a WebGL renderer that disagrees with the
+WebGPU adapter, or a time zone that differs between two browser APIs. Guards for Android, iPadOS and laptops with two
+GPUs prevent false positives on genuine devices. The proof-of-work solver runs scrypt's memory-hard core in a
+1,182-byte WebAssembly module generated from a script, with a pure-JavaScript fallback for pages without WebCrypto.
+In Chromium one scrypt evaluation takes 13.7\,ms in WebAssembly and 44.7\,ms in JavaScript, and the server's native
+check takes 9.5\,ms.
+
+\section{Server Middleware}
+
+Both servers analyse each request (address type, rate limits, headers, input patterns, session patterns), score
+telemetry, issue and verify tokens and challenges, and expose health, readiness and Prometheus metrics. Session
+patterns catch HTTP-library bots without JavaScript: timer-regular paging (coefficient of variation of the gaps below
+0.15 over at least 8 pages), sequential identifiers, crawl breadth, error probing and missing referers. On 200
+simulated human sessions none of these rules fired; this is a sanity check, not a false-positive rate.
+
+Optional live feeds load the Tor exit list, FireHOL level 1, Spamhaus DROP and AbuseIPDB. Loading FireHOL level~1
+as-is would have blocked localhost, every request behind a reverse proxy and carrier-grade NAT, which matters in a
+mobile-heavy country such as Bangladesh: the list contains 13 special-purpose ranges, including \code{10.0.0.0/8} and
+the carrier-NAT range \code{100.64.0.0/10}. These ranges are now dropped. Lookups use an index by prefix length and
+take 1.6\,\textmu s with the full list.
+
+\section{ML Engine}
+
+The engine trains the ensemble, tunes its threshold (Table~\ref{tab:threshold}) and serves predictions in-process or
+over HTTP. A single prediction first took 59\,ms: the random forest spawned threads on every call and the ensemble was
+evaluated twice. A \code{FlatForest} now flattens all trees into shared arrays and traverses them together with NumPy,
+with a maximum deviation from scikit-learn of $4.4\times10^{-16}$ and no label differences on 4,000 samples. Inference
+fell to a median of 1.24\,ms (Table~\ref{tab:latency}).
+
+\section{Testing}
+
+Every package has its own test suite, and an end-to-end suite drives a real Chromium through the SDK, a server and
+the ML model. Table~\ref{tab:tests} lists the counts from the run of 1 November 2026. Contract tests send real
+requests to both servers and validate every documented response against the OpenAPI schema; other tests check that
+every configuration option is documented and every documentation link resolves.
+
+\begin{table}[!htbp]
+\centering
+\caption{Automated tests per component (1 November 2026).}
+\label{tab:tests}
+\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+\textbf{Component} & \textbf{Framework} & \textbf{Passed} & \textbf{Skipped}\\
+\midrule
+Core engine (TypeScript) & Jest & 148 & 6\\
+Python server middleware & pytest & 108 & 0\\
+Node server middleware & Jest & 57 & 0\\
+Browser SDK & Vitest & 49 & 0\\
+ML engine & pytest & 45 & 0\\
+Study website & pytest & 23 & 0\\
+Cloudflare edge worker & Jest & 13 & 0\\
+End-to-end (browser $\rightarrow$ server $\rightarrow$ ML) & Playwright & 7 & 0\\
+\midrule
+\textbf{Total} & & \textbf{450} & \textbf{6}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Deployment}
+
+One multi-target Dockerfile builds the ML service, both API servers, the dashboard and the study website. A Helm
+chart deploys the servers (two replicas), ML, Redis and the dashboard with probes, pod disruption budgets, network
+policies and non-root, read-only containers; it was tested on a local Kubernetes cluster, including a Redis outage
+from which all pods recovered without restarts. Redis shares spent challenges, nonces and rate-limit windows between
+processes with atomic operations, so that a replayed challenge or a rate limit is enforced across instances.
+
+\section{Performance}
+
+\subsection{Inference latency}
+
+\begin{table}[!htbp]
+\centering
+\caption{ML inference latency over 2,000 uncached requests.}
+\label{tab:latency}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \textbf{Mean} & \textbf{Median} & \textbf{p95} & \textbf{p99}\\
+\midrule
+Stacked ensemble & 1.27\,ms & 1.24\,ms & 1.66\,ms & 2.77\,ms\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Load test}
+A closed-loop generator with 32 keep-alive connections sent page requests from random client addresses to each
+server in monitor mode, so that every request ran the full pipeline. Each scenario ran three times for 10\,s on a
+4-vCPU virtual machine shared with the generator and Redis; Table~\ref{tab:load} reports the medians. Absolute numbers
+are a lower bound; the rows are meant to be compared with each other.
+
+\begin{table}[!htbp]
+\centering
+\caption{Throughput and server time per request.}
+\label{tab:load}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Setup} & \textbf{req/s} & \textbf{Server time/request} & \textbf{Unloaded p50}\\
+\midrule
+Express & 6,123 & 0.163\,ms & 0.20\,ms\\
+Express + AEGIS & 2,816 & 0.355\,ms (+0.19) & 0.48\,ms\\
+Express + AEGIS, Redis & 2,716 & 0.368\,ms (+0.21) & 0.75\,ms\\
+FastAPI & 1,693 & 0.591\,ms & 0.73\,ms\\
+FastAPI + AEGIS & 1,247 & 0.802\,ms (+0.21) & 0.86\,ms\\
+FastAPI + AEGIS, Redis & 724 & 1.381\,ms (+0.79) & 1.38\,ms\\
+Telemetry + ML, Node $\rightarrow$ ML service & 936 & 1.07\,ms & 1.94\,ms\\
+Telemetry + ML, Python in-process & 458 & 2.18\,ms & 2.35\,ms\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The rule pipeline adds about 0.2\,ms of server time per request in both languages, well under the 5\,ms goal; the ML
+model dominates the telemetry endpoint at 1--2\,ms.
+
+\subsection{Memory}
+Seven per-client maps had only time-based cleanup, which never runs while an attacker keeps rotating addresses: memory
+grew by 2.9\,KB per client without bound, a memory-exhaustion attack through IP rotation. A first fix evicted one key
+at a time and turned out to be quadratic. The final fix is a two-generation LRU map with constant-time operations;
+Node's memory now plateaus at 127\,MB from 100,000 to 400,000 clients, at a flat 0.08\,ms mean per request.
+
+\section{Self Penetration Test}
+
+Seven bot clients ran five times each against both servers in enforce mode with the synthetic-data model
+(Table~\ref{tab:pentest}). ``Passed'' means the login finally returned 200.
+
+\begin{table}[!htbp]
+\centering
+\caption{Self penetration test: logins that passed (Python / Node).}
+\label{tab:pentest}
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.27\textwidth}ccX@{}}
+\toprule
+\textbf{Bot} & \textbf{Before} & \textbf{After} & \textbf{Why}\\
+\midrule
+requests, Scrapy, Selenium, Playwright stealth & 0/5 / 0/5 & 0/5 / 0/5 & headers, threat patterns, known tool UA, headless and linear-mouse signals\\
+requests with forged telemetry & 5/5 / 0/5 & 0/5 / 0/5 & new impossible-timing check\\
+Forger waiting 11\,s & -- & 5/5 / 5/5 & consistent forged telemetry; only a model trained on real data could tell\\
+Puppeteer stealth & 5/5 / 0/5$^{*}$ & 5/5 / 5/5 & score 48--49, just under the challenge threshold\\
+Playwright human-like & 5/5 / 0/5$^{*}$ & 5/5 / 5/5 & challenged (score 62--76) and solved the proof of work\\
+\bottomrule
+\multicolumn{4}{@{}l}{\footnotesize $^{*}$ Node ``blocked'' these only because of a false positive that also hit real browsers (see text).}\\
+\end{tabularx}
+\end{table}
+
+The honest result is that a real browser with a stealth plugin, or with scripted human-like input, got through with
+the synthetic-data model; the proof of work slows such bots but does not stop them. This is why the study with real
+data was needed.
+
+\section{Problems Found by Measurement}
+\label{sec:impl-bugs}
+
+\begin{enumerate}
+  \item \textbf{A silently broken ML pipeline.} The synthetic generator emitted \code{avg\_velocity} while the
+  extractor read \code{mouse\_avg\_velocity}, so all 50 features were zero and accuracy was exactly 0.50. The tests
+  passed because they tested dummy classes defined inside the test files. They were replaced with tests on the real
+  code and an end-to-end test: unit tests on mocks did not catch integration bugs.
+  \item \textbf{Privacy and usability bugs in the SDK.} The headless detector asked for notification permission and
+  loaded a URL on the visitor's own machine; ``zero plugins means headless'' flagged every phone. All were removed.
+  Collector units differed from the training data (pixels per millisecond vs.\ per second), which would have put
+  real data on a different scale from the model's.
+  \item \textbf{A proof-of-work policy hole.} A token from a solved challenge satisfied login paths on its own, so a
+  bot could pay about 0.2\,s of CPU and skip the behavioural layer. A challenge token now unlocks such a path only if
+  the session also sent telemetry.
+  \item \textbf{Double counting.} The challenge token first carried the last request's risk; the next request
+  recomputed the same signals and noisy-OR counted them twice, moving a client from 62.5 to 86 (block) after it
+  solved the challenge. The token now carries only the telemetry score.
+  \item \textbf{Fail-open through a new dependency.} With Redis added, a Redis outage let a login without a token
+  reach the application, because the ``never take the site down'' rule let the failed analysis through. Store
+  failures now degrade (fresh session, no rate limit) and replay checks refuse with 503. Lesson: an availability rule
+  can silently become a security bypass when a dependency is added.
+  \item \textbf{Token replay across clients.} Tokens were bound only to the user agent, so a token harvested in one
+  browser could be replayed for five minutes from any client sending the same user agent. Tokens are now bound to
+  the session as well.
+  \item \textbf{A false positive on real browsers.} The Node header check flagged \code{Accept: */*}, which browsers
+  send on every fetch call; every SDK telemetry call was penalised. It now applies to navigations only.
+  \item \textbf{Measurement artefacts on the study site.} Page transitions dropped clicks for about 0.35\,s, entrance
+  animations moved buttons after the human-like bot had measured them, and a late font swap moved buttons under the
+  pointer. Fast humans would have been affected in the same way, so all three were removed before data collection.
+\end{enumerate}

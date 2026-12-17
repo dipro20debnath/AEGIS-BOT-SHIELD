@@ -1,0 +1,159 @@
+\chapter{Background and Related Work}
+\label{ch:background}
+
+This chapter describes the bots a detector faces, why CAPTCHAs are no longer enough, and the three families of
+evidence used to detect bots: behaviour, browser and device, and network. It ends with the machine-learning and
+evaluation methods the thesis relies on and the gap it fills.
+
+\section{Web Bots and the Threats They Pose}
+
+A web bot is any program that sends HTTP requests without a person directing each one. Some are useful (search
+engine crawlers, uptime monitors); many are not. The OWASP Automated Threats handbook lists 21 automated threats to
+web applications, including account creation (OAT-019), credential stuffing (OAT-008), scraping (OAT-011),
+scalping (OAT-005) and vulnerability scanning (OAT-014)~\cite{owasp_oat}. Industry measurements put malicious bots
+at 37\% of web traffic in 2024~\cite{imperva2025}.
+
+Bots differ widely in sophistication, and a detector has to be judged against each tier separately:
+\begin{itemize}
+  \item \textbf{Scripts and crawlers} send requests with an HTTP library (Python \code{requests}, \code{curl},
+  Scrapy). They run no JavaScript, so they produce no behavioural data and have library-default headers.
+  \item \textbf{Headless browsers} driven by Selenium, Puppeteer~\cite{puppeteer} or Playwright~\cite{playwright}
+  render pages and run JavaScript, but leave automation traces, such as the \code{webdriver} flag and a ``HeadlessChrome'' user
+  agent, and click the exact centre of elements.
+  \item \textbf{Stealth browsers} hide those traces with plugins such as the Puppeteer stealth
+  plugin~\cite{stealthplugin}, or use anti-detect browsers that give each profile a
+  plausible fingerprint.
+  \item \textbf{Human-like bots} add curved mouse paths, reading pauses and irregular typing with typos, or replay
+  traces recorded from real people.
+\end{itemize}
+
+Li et al.\ ran 100 honeysites for seven months and recorded 26.4 million bot requests from more than 287,000 IP
+addresses; only 13\% of the bot IPs appeared on blocklists, which shows how weak IP reputation alone
+is~\cite{li2021}.
+
+\section{CAPTCHAs and Their Limits}
+
+The CAPTCHA was proposed as a test that uses a hard AI problem to tell humans and computers apart~\cite{vonahn2003}.
+Two developments have undermined it. First, machine learning solves the problems: Plesner et al.\ report solving
+100\% of the reCAPTCHA v2 image challenges they tried with YOLO object detectors~\cite{plesner2024}, and Akrout et
+al.\ trained a reinforcement-learning agent to pass reCAPTCHA v3's behavioural check~\cite{akrout2019}. Second,
+human solving farms answer CAPTCHAs cheaply at scale~\cite{motoyama2010}. Meanwhile the cost to legitimate users is
+real: in the study by Searles et al., 1,400 participants solved 14,000 CAPTCHAs, bots outperformed people in both
+speed and accuracy, and solving times depended strongly on context~\cite{searles2023}. Invisible scoring
+systems such as reCAPTCHA v3 remove the visible test but are closed, give no reason for a decision, and lean on
+cookies and browsing history~\cite{plesner2024}.
+
+\section{Behavioural Biometrics}
+
+\subsection{Mouse dynamics}
+Ahmed and Traore showed that pointer speed, acceleration, movement direction and click behaviour identify
+individual users~\cite{ahmed2007}, and Shen et al.\ authenticated users from mouse dynamics in a controlled
+setting~\cite{shen2013}. The Balabit Mouse Dynamics Challenge released raw pointer data that became a common
+benchmark~\cite{balabit2016}. Human movement follows regularities that simple automation lacks: Fitts' law relates
+movement time to target distance and size~\cite{fitts1954}, and point-to-point reaches approximately minimise
+jerk, producing smooth, bell-shaped speed profiles~\cite{flash1985}.
+
+For bot detection, Acien et al.\ built BeCAPTCHA-Mouse on a neuromotor model of mouse movement, trained with real and
+synthetic trajectories from 58 users, and detected highly realistic bot trajectories with 93\% average accuracy from a
+single trajectory~\cite{acien2022}; a companion study did the same for touchscreen and phone sensors on the HuMIdb
+database~\cite{acien2021}. Iliou et al.\ combined web-log features with mouse behavioural biometrics and showed that
+the combination detects advanced bots that either source alone misses~\cite{iliou2021}. Chu et al.\ used behavioural
+biometrics to detect blog bots~\cite{chu2013}.
+
+\subsection{Keystroke dynamics}
+Keystroke dynamics measure how long keys are held (dwell time) and the gaps between them (flight time). Monrose and
+Rubin established their use as a biometric~\cite{monrose2000}, and Killourhy and Maxion compared 14
+anomaly detectors on a public benchmark of 51 typists, which set the standard for evaluating keystroke
+data~\cite{killourhy2009}. Simple automation types with constant or zero delays, which these features expose
+immediately; better bots draw delays from a distribution, which makes the separation statistical.
+
+\subsection{Privacy}
+Behavioural data can identify people, which is exactly why it works for authentication. A bot detector therefore
+needs a clear rule about what it keeps. AEGIS records timing and movement aggregates only, never which keys were
+pressed or any typed text (Section~\ref{sec:privacy-design}).
+
+\section{Browser and Device Fingerprinting}
+
+Eckersley showed that the combination of browser attributes is unique for most visitors~\cite{eckersley2010}, and
+Laperdrix et al.\ surveyed a decade of fingerprinting research~\cite{laperdrix2020}. For bot detection the interest
+is not uniqueness but \emph{consistency}: automation frameworks and anti-detect browsers change attributes that a
+real device would report together. Vastel et al.\ found that fingerprinting blocks crawlers effectively and quickly
+but can be evaded by a determined adversary that fixes the inconsistencies~\cite{vastel2020}. Jonker et al.\ studied
+the fingerprint surface that bot detectors look at~\cite{jonker2019}. Azad et al.\ analysed 15 commercial anti-bot
+services: more than 75\% of the protected sites stopped basic Python or PhantomJS bots, but the services could not
+substantially limit determined attackers~\cite{azad2020}.
+
+\section{Network and Protocol Signals}
+
+Network signals are cheap and need no JavaScript: whether an address belongs to a datacenter, a VPN or Tor, how
+fast a client sends requests, and whether its headers look like a browser's. Their weakness is the residential proxy,
+which routes bot traffic through ordinary home connections; Mi et al.\ measured this ecosystem and found millions of
+residential IPs used as proxies~\cite{mi2019}. Below HTTP, the TLS ClientHello identifies the client software; JA4
+is a current fingerprint format for it~\cite{ja4}. For HTTP/3, the QUIC Initial packets are encrypted with keys
+derived from a connection identifier sent in the clear~\cite{rfc9001}, so an on-path observer can recover the same
+ClientHello~\cite{rfc9000}. These signals catch libraries that claim to be browsers, but they cannot tell a person
+from a script that drives a real browser.
+
+\section{Proof of Work as a CAPTCHA Replacement}
+
+Dwork and Naor proposed charging a computation for each message to make bulk abuse expensive~\cite{dwork1992}. A
+memory-hard function such as scrypt~\cite{percival2009,rfc7914} narrows the advantage of special hardware, because
+each attempt must fill and read a block of memory. A proof of work proves cost, not humanity: it slows mass
+automation but does not stop a single targeted bot, and it costs a slow phone more than a server.
+
+\section{Machine Learning Methods}
+
+\textbf{Gradient-boosted trees.} XGBoost builds an ensemble of decision trees by gradient boosting with
+regularisation and is a strong default for tabular data~\cite{chen2016}. \textbf{Random forests} average many
+decorrelated trees trained on bootstrap samples~\cite{breiman2001}. \textbf{Logistic regression} is a linear,
+interpretable baseline. \textbf{Stacked generalisation} trains a meta-model on the out-of-fold predictions of base
+models~\cite{wolpert1992}. All are available in scikit-learn~\cite{pedregosa2011}.
+
+\textbf{Explanations.} SHAP attributes a prediction to features using Shapley values~\cite{lundberg2017}; TreeSHAP
+computes them exactly and quickly for tree ensembles~\cite{lundberg2020}. An operator can then see why a session was
+flagged.
+
+\section{Evaluation Practice}
+
+Three practices matter for bot detection and are often missed.
+\begin{itemize}
+  \item \textbf{Group the splits by person.} Rows from one participant are correlated. A random row split lets a
+  model recognise people it has already seen, which is a form of data leakage; Kapoor and Narayanan document how
+  leakage inflates results across many ML-based studies~\cite{kapoor2023}.
+  \item \textbf{Resample people, not rows, for confidence intervals.} The cluster bootstrap resamples whole
+  clusters to respect the correlation within them~\cite{field2007}.
+  \item \textbf{Report performance at a fixed false-alarm budget and on precision--recall curves.} With rare
+  positives or a costly false positive, a single accuracy or AUC hides what matters; precision--recall curves are
+  more informative than ROC curves when classes are imbalanced~\cite{saito2015}.
+\end{itemize}
+
+\section{Research Gap}
+
+Table~\ref{tab:related} summarises representative work. Research systems typically study one evidence family, use
+synthetic or laboratory data, or split rows at random; commercial systems combine signals but cannot be evaluated
+independently. To our knowledge, no open-source system combines behavioural, session, network and browser evidence
+behind one feature contract \emph{and} is evaluated on real participants with participant-grouped splits, a fixed
+false-alarm budget and a synthetic-to-real transfer test. There is also no such dataset from users in Bangladesh.
+This thesis addresses both gaps, and reports its own limits openly.
+
+\begin{table}[!htbp]
+\centering
+\caption{Representative related work and how this thesis differs.}
+\label{tab:related}
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.27\textwidth}p{0.2\textwidth}X@{}}
+\toprule
+\textbf{Work} & \textbf{Evidence} & \textbf{Data and limits}\\
+\midrule
+Ahmed \& Traore~\cite{ahmed2007}; Shen et al.~\cite{shen2013} & Mouse & User authentication, not bots\\
+Killourhy \& Maxion~\cite{killourhy2009} & Keystrokes & Benchmark of 51 typists; authentication\\
+Iliou et al.~\cite{iliou2021} & Web logs + mouse & Advanced bots; laboratory data\\
+Acien et al.~\cite{acien2022} & Mouse trajectories & 58 users plus synthetic bots; one trajectory per decision\\
+Vastel et al.~\cite{vastel2020} & Fingerprint & Crawlers on top sites; evadable\\
+Azad et al.~\cite{azad2020} & Commercial services & 15 closed services; weak against determined bots\\
+Li et al.~\cite{li2021} & Honeysite logs & Bot-only traffic; no human comparison\\
+\midrule
+\textbf{This thesis} & Behaviour + session + network + browser & 35 real participants and 40 bot runs; grouped CV; open source\\
+\bottomrule
+\end{tabularx}
+\end{table}

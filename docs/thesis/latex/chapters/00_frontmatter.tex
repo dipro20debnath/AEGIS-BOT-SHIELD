@@ -1,0 +1,178 @@
+% ============================================================
+% Title page (same look as the proposal)
+% ============================================================
+\begin{titlepage}
+\begin{center}
+\includegraphics[width=6.5cm]{figures/metro_logo.png}
+
+\vspace{0.4cm}
+{\large\textbf{Department of Computer Science \& Engineering}}\\[0.1cm]
+{\normalsize Metropolitan University, Sylhet, Bangladesh}
+
+\vspace{0.3cm}
+{\color{metroGray}\rule{0.6\textwidth}{0.8pt}}
+
+\vspace{0.7cm}
+\fcolorbox{metroBlue}{lightBg}{%
+\begin{minipage}{0.92\textwidth}
+\centering
+\vspace{0.5cm}
+{\small\textbf{\textcolor{metroRed}{B.SC. THESIS}}}\\[0.4cm]
+{\LARGE\bfseries\textcolor{metroBlue}{AEGIS BOT SHIELD}}\\[0.3cm]
+{\large\bfseries\textcolor{metroBlue}{Telling People from Bots on the Web with}}\\[0.12cm]
+{\large\bfseries\textcolor{metroBlue}{Behavioural and Network Signals:}}\\[0.12cm]
+{\large\bfseries\textcolor{metroBlue}{A Multi-Layer Detector and a Study with Real Users}}
+\vspace{0.5cm}
+\end{minipage}}
+
+\vspace{0.6cm}
+{\small A thesis submitted in partial fulfilment of the requirements for the degree of\\
+\textbf{Bachelor of Science in Computer Science and Engineering}}
+
+\vspace{0.7cm}
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\fcolorbox{metroBlue!30}{white}{%
+\begin{minipage}{0.9\textwidth}
+\centering\vspace{0.3cm}
+{\small\textbf{\textcolor{metroBlue}{SUBMITTED BY}}}\\[0.2cm]
+{\normalsize\textbf{Gobindo Debnath Dipro}}\\[0.1cm]
+{\small Student ID: 231-115-118}\\
+{\small B.Sc. in CSE}\\
+{\small Fall 2026}
+\vspace{0.3cm}
+\end{minipage}}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\fcolorbox{metroRed!30}{white}{%
+\begin{minipage}{0.9\textwidth}
+\centering\vspace{0.3cm}
+{\small\textbf{\textcolor{metroRed}{SUPERVISED BY}}}\\[0.2cm]
+{\normalsize\textbf{Md. Mahfujul Hasan}}\\[0.1cm]
+{\small Associate Professor and Head}\\
+{\small Dept. of CSE}\\
+{\small Metropolitan University, Sylhet}
+\vspace{0.3cm}
+\end{minipage}}
+\end{minipage}
+
+\vfill
+{\color{metroGray}\rule{0.6\textwidth}{0.5pt}}\\[0.2cm]
+{\small\textbf{December 2026}}
+\end{center}
+\end{titlepage}
+
+% ============================================================
+% Declaration
+% ============================================================
+\chapter*{Declaration}
+\addcontentsline{toc}{chapter}{Declaration}
+\thispagestyle{plain}
+
+I hereby declare that the work presented in this thesis, \emph{AEGIS BOT SHIELD: Telling People from Bots on
+the Web with Behavioural and Network Signals}, is the result of my own work, carried out under the supervision of
+Md.\ Mahfujul Hasan, Associate Professor and Head, Department of Computer Science and Engineering, Metropolitan
+University, Sylhet. Work by others is acknowledged in the text and listed in the references. Neither this thesis
+nor any part of it has been submitted elsewhere for the award of any degree or diploma.
+
+The software described here is open source and available at
+\url{https://github.com/dipro20debnath/AEGIS-BOT-SHIELD}. The data collected from participants are not
+published; only aggregate results appear in this thesis.
+
+\vspace{2.5cm}
+\begin{minipage}[t]{0.5\textwidth}
+{\color{metroGray}\rule{6cm}{0.4pt}}\\[0.2cm]
+\textbf{Gobindo Debnath Dipro}\\
+Student ID: 231-115-118\\
+Department of CSE, Metropolitan University, Sylhet\\
+Date: \rule{3cm}{0.4pt}
+\end{minipage}
+
+% ============================================================
+% Approval
+% ============================================================
+\chapter*{Certificate of Approval}
+\addcontentsline{toc}{chapter}{Certificate of Approval}
+\thispagestyle{plain}
+
+This is to certify that the thesis entitled \emph{AEGIS BOT SHIELD: Telling People from Bots on the Web with
+Behavioural and Network Signals}, submitted by \textbf{Gobindo Debnath Dipro} (ID: 231-115-118), has been
+carried out under my supervision and is accepted in partial fulfilment of the requirements for the degree of
+Bachelor of Science in Computer Science and Engineering.
+
+\vspace{2.5cm}
+\begin{minipage}[t]{0.5\textwidth}
+{\color{metroGray}\rule{6cm}{0.4pt}}\\[0.2cm]
+\textbf{Md.\ Mahfujul Hasan}\\
+Supervisor\\
+Associate Professor and Head\\
+Department of CSE, Metropolitan University, Sylhet\\
+Date: \rule{3cm}{0.4pt}
+\end{minipage}
+
+\vspace{2cm}
+{\small\textbf{Examination committee}}\\[0.6cm]
+\begin{tabular}{@{}p{0.45\textwidth}p{0.45\textwidth}@{}}
+{\color{metroGray}\rule{5.5cm}{0.4pt}} & {\color{metroGray}\rule{5.5cm}{0.4pt}}\\
+Examiner & Examiner\\
+\end{tabular}
+
+% ============================================================
+% Acknowledgement
+% ============================================================
+\chapter*{Acknowledgement}
+\addcontentsline{toc}{chapter}{Acknowledgement}
+\thispagestyle{plain}
+
+I am grateful to my supervisor, Md.\ Mahfujul Hasan, Associate Professor and Head of the Department of Computer
+Science and Engineering, for his guidance throughout this work, for reading the proposal and the progress
+reports, and for supporting a study with real participants.
+
+I thank the volunteers who took part in the study. They gave their time, used the test shop on their own
+computers and phones, and reported the problems that made the site better, such as the task bar that
+disappeared behind the phone keyboard.
+
+I also thank the faculty members and staff of the Department of CSE at Metropolitan University, Sylhet, and my
+family and friends for their patience and support during the semester.
+
+\vspace{1cm}
+\hfill Gobindo Debnath Dipro\\
+\hspace*{\fill}December 2026
+
+% ============================================================
+% Abstract
+% ============================================================
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\thispagestyle{plain}
+\begingroup\setstretch{1.2}
+
+Automated programs (bots) now make up about half of all web traffic, and CAPTCHAs, the usual defence, both annoy
+people and are solved by machine learning. This thesis presents \textbf{AEGIS BOT SHIELD}, an open-source
+detector that tells people from bots without a CAPTCHA. A browser SDK measures \emph{how} a page is used (pointer
+movement, key timing, scrolling and touch, never what is typed); server middleware in Node.js and Python adds
+network, header and browser evidence; and a stacked ensemble of XGBoost, Random Forest and Logistic Regression
+turns 50 features into a bot score in about 1.2\,ms. The score maps to allow, a memory-hard proof-of-work
+challenge, or block. The system is covered by 450 automated tests.
+
+The detector was first evaluated on 5,000 synthetic sessions (AUC 0.996; 1.3\% of humans flagged; recall 100\%
+for scripts, crawlers and headless browsers but 76.8\% for replay bots). It was then tested in a study with real
+people in Bangladesh: from 3 November to 2 December 2026, 30 volunteers completed six shopping tasks on a test
+site (35 human participants contributed telemetry), and 40 bot runs from eight tool configurations did the same
+tasks. With folds split by participant and 95\% intervals from a cluster bootstrap, all four models reached AUC
+0.998--1.000 and caught every telemetry-sending bot at a 2\% false-alarm budget. The model trained only on
+synthetic data reached AUC 0.998 on the real data and caught 97.7\% of bots once its threshold was set on real
+people; at its default threshold, however, it flagged 20.9\% of human page views. Bots were detected within
+0.25\,s (median), while 12.8\% of human sessions were flagged at least once.
+
+The near-perfect separation rests on several easy cues (bots ran from a datacenter IP on desktop browsers), so it
+does not show robustness against stronger bots. The firm findings are that synthetic training transfers in
+ranking but not in operating point, that page-level false-alarm budgets understate session-level friction, and
+that evaluation must be grouped by participant.
+
+\vspace{0.4cm}
+\textbf{Keywords:} bot detection, behavioural biometrics, mouse dynamics, keystroke dynamics, browser
+fingerprinting, ensemble learning, CAPTCHA alternative, user study, Bangladesh.
+\endgroup

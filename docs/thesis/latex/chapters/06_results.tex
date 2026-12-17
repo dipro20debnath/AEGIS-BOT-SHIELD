@@ -1,0 +1,285 @@
+\chapter{Results}
+\label{ch:results}
+
+Section~\ref{sec:res-synth} reports the synthetic experiment and Section~\ref{sec:res-real} the study with real users.
+Throughout, ``recall at 2\% FPR'' is the share of bots caught at the threshold that flags at most 2\% of humans.
+
+\section{Synthetic Data}
+\label{sec:res-synth}
+
+\subsection{Hold-out test and cross-validation}
+On the 750-session test set the ensemble reached AUC-ROC 0.9957 (Table~\ref{tab:holdout}). At the tuned threshold it
+flagged 1.33\% of humans and caught 96.3\% of bots. Five-fold cross-validation gave accuracy
+$0.9708\pm0.0045$, precision $0.9762\pm0.0074$, recall $0.9652\pm0.0032$, F1 $0.9706\pm0.0044$, AUC
+$0.9962\pm0.0015$ and FPR $2.36\%\pm0.74$ at a threshold of 0.5.
+
+\begin{table}[!htbp]
+\centering
+\caption{Synthetic hold-out test set ($n=750$).}
+\label{tab:holdout}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Threshold} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{FPR}\\
+\midrule
+0.5 & 0.9720 & 0.9758 & 0.9680 & 0.9719 & 2.40\%\\
+\textbf{0.8469 (tuned)} & \textbf{0.9747} & \textbf{0.9863} & \textbf{0.9627} & \textbf{0.9744} & \textbf{1.33\%}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Recall by bot type}
+On a fresh test set the tuned model flagged 1.40\% of humans and caught 100\% of simple scripts, crawlers and headless
+browsers, 98.5\% of sophisticated bots, but only \textbf{76.8\%} of replay bots (84.1\% at threshold 0.5). A model
+using behavioural features alone caught just \textbf{5.0\%} of replay bots: behaviour cannot separate a bot that
+replays recorded human movement, and the other layers recovered most of them.
+
+\subsection{Feature-group ablation}
+
+\begin{table}[!htbp]
+\centering
+\caption{Feature-group ablation on synthetic data (5-fold CV).}
+\label{tab:ablation-synth}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{Features} & \textbf{AUC} & \textbf{F1 @ 0.5} & \textbf{Recall @ 2\% FPR}\\
+\midrule
+All groups & 50 & 0.9962 $\pm$ 0.0015 & 0.9706 $\pm$ 0.0044 & 0.9648 $\pm$ 0.0095\\
+Without behaviour & 15 & 0.9947 $\pm$ 0.0028 & 0.9631 $\pm$ 0.0106 & 0.9524 $\pm$ 0.0154\\
+Behaviour only & 35 & 0.9115 $\pm$ 0.0063 & 0.8784 $\pm$ 0.0112 & 0.8036 $\pm$ 0.0187\\
+Without session & 45 & 0.9949 $\pm$ 0.0016 & 0.9663 $\pm$ 0.0065 & 0.9504 $\pm$ 0.0120\\
+Session only & 5 & 0.8976 $\pm$ 0.0109 & 0.8020 $\pm$ 0.0073 & 0.6460 $\pm$ 0.0143\\
+Without network & 45 & 0.9807 $\pm$ 0.0033 & 0.9359 $\pm$ 0.0068 & 0.8884 $\pm$ 0.0200\\
+Network only & 5 & 0.9467 $\pm$ 0.0078 & 0.8981 $\pm$ 0.0073 & 0.6612 $\pm$ 0.0560\\
+Without fingerprint & 45 & 0.9921 $\pm$ 0.0020 & 0.9588 $\pm$ 0.0058 & 0.9320 $\pm$ 0.0271\\
+Fingerprint only & 5 & 0.9464 $\pm$ 0.0039 & 0.8878 $\pm$ 0.0070 & 0.7788 $\pm$ 0.0176\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+No single group is enough: the best, behaviour, catches 80\% of bots at 2\% FPR, against 96\% with all groups.
+Network is the largest unique contributor: removing it costs 7.6 points of recall. Behaviour's unique contribution is
+small here because simple bots are also caught by network and fingerprint features.
+
+\subsection{Model comparison}
+
+\begin{table}[!htbp]
+\centering
+\caption{Four models on identical folds (5,000 synthetic sessions, bootstrap 95\% CI).}
+\label{tab:models-synth}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Model} & \textbf{AUC-ROC} & \textbf{Recall @ 2\% FPR} & \textbf{Median latency}\\
+\midrule
+Logistic regression & 0.9947 (0.9931--0.9961) & 0.961 & 0.29\,ms\\
+Random forest & 0.9931 (0.9910--0.9950) & 0.956 & 58\,ms$^{*}$\\
+XGBoost & 0.9939 (0.9919--0.9955) & 0.955 & 0.33\,ms\\
+Stacked ensemble (AEGIS) & 0.9940 (0.9920--0.9958) & 0.960 & 1.16\,ms\\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}{\footnotesize $^{*}$ Thread dispatch for a single row; inside the ensemble the forest runs through FlatForest.}
+\end{table}
+
+The ensemble is not significantly better than logistic regression or XGBoost: the paired AUC differences include
+zero. On this synthetic feature space a linear model is enough. Figure~\ref{fig:synth-roc} shows the curves.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/synthetic_roc_pr.pdf}
+\caption{ROC (log-scaled FPR, 2\% budget marked) and precision--recall curves on synthetic data, with bootstrap 95\%
+bands.}
+\label{fig:synth-roc}
+\end{figure}
+
+\subsection{Unseen bot types}
+With one bot type held out of training, the held-out \textbf{replay bot} was caught at only 0.36--0.47 at 2\% FPR by
+every model (Figure~\ref{fig:synth-unseen}); it is the weakest type even when seen in training (0.79--0.82).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/synthetic_unseen_types.pdf}
+\caption{Recall at 2\% FPR on each synthetic bot type when it is left out of training.}
+\label{fig:synth-unseen}
+\end{figure}
+
+\subsection{Raw mouse trajectories}
+On 4,000 simulated trajectories with every bot type in training, all models reached AUC 0.996--0.999, so sequence
+models added nothing. With a bot type held out (three seeds, recall at 2\% FPR), the model families failed on
+different attacks (Table~\ref{tab:traj}): sequence models generalised to linear bots that feature models missed, no
+model caught unseen B\'ezier (ghost-cursor style) bots, and replay stayed hard for all. A first single-seed run had
+reported 0.98 for B\'ezier with the random forest; across seeds it is $0.27\pm0.44$, so single-seed generalisation
+numbers are unreliable.
+
+\begin{table}[!htbp]
+\centering
+\caption{Recall at 2\% FPR on an unseen trajectory type, over three seeds (feature models: RF and XGBoost; sequence
+models: 1D-CNN and Conv-LSTM).}
+\label{tab:traj}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Held-out type} & \textbf{Feature models} & \textbf{Sequence models}\\
+\midrule
+Linear & 0.10--0.17 & \textbf{0.95--0.98}\\
+B\'ezier & $0.27\pm0.44$ (RF), $\approx0$ (others) & $\approx0$\\
+Replay & 0.14--0.44 & 0.26--0.36\\
+Teleport, humanised & $\approx1$ & $\approx1$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Explanations}
+TreeSHAP on the XGBoost component ranked network features first (IP reputation, mean $|$SHAP$|$ 2.78), then headless
+confidence (1.60) and session reputation (0.83), as Figure~\ref{fig:shap} shows. This reflects the generator, which
+gives bots bad IP reputation; it is a property of the synthetic data, not of real bots.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/shap_importance.pdf}
+\caption{Top features by mean absolute SHAP value on synthetic data.}
+\label{fig:shap}
+\end{figure}
+
+\section{Study with Real Users}
+\label{sec:res-real}
+
+\subsection{Sample}
+The analysis includes 35 human participants (893 page views) and 35 bot runs (646 page views), with 3,123 telemetry
+snapshots in total. Of the humans, 30 finished all six tasks; the others contributed telemetry before stopping. The
+five naive \code{requests} runs are not in the analysis: that mode sends no telemetry, so it has no rows in the
+telemetry table and appears only in the request log. The seven remaining bot configurations have five runs each.
+
+\subsection{Detection at a 2\% false-alarm budget}
+Table~\ref{tab:real-models} reports the four models and the live score on all data. All four models reached AUC
+0.998--1.000 and recall 1.00 at 2\% FPR, and XGBoost caught every run of every bot configuration.
+
+\begin{table}[!htbp]
+\centering
+\caption{Real study, all data: 35 human participants and 35 bot runs, participant-grouped 5-fold CV, cluster-bootstrap
+95\% CI.}
+\label{tab:real-models}
+\small
+\begin{tabularx}{\textwidth}{@{}Xccc@{}}
+\toprule
+\textbf{Model} & \textbf{AUC-ROC} & \textbf{PR-AUC} & \textbf{Recall @ 2\% FPR}\\
+\midrule
+Logistic regression & 0.998 (0.994--1.000) & 0.983 (0.963--1.000) & 1.000 (1.000--1.000)\\
+Random forest & 1.000 (1.000--1.000) & 1.000 (1.000--1.000) & 1.000 (1.000--1.000)\\
+XGBoost & 1.000 (1.000--1.000) & 1.000 (1.000--1.000) & 1.000 (1.000--1.000)\\
+Stacked ensemble & 1.000 (1.000--1.000) & 1.000 (1.000--1.000) & 1.000 (1.000--1.000)\\
+\midrule
+Live score (synthetic-trained, no retraining) & 0.998 (0.994--1.000) & 0.998 (0.992--1.000) & 0.977 (0.911--1.000)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Without flagged sessions.} Leaving out the 6 human sessions whose closing survey reported autofill,
+  automation or assistive tools, or an interruption (30 humans remain) gives the same picture; the live score's
+  recall is 0.977 (0.869--0.997).
+  \item \textbf{Researcher-issued codes only.} This subset is empty of humans: all 35 human participants used
+  self-made tickets, so it could not be evaluated.
+  \item \textbf{Intervals at 1.000.} A cluster-bootstrap interval of 1.000--1.000 means the bootstrap found no errors
+  to resample; with 35 + 35 participants it does not mean the true error rate is zero.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/study_roc_pr.pdf}
+\caption{ROC and precision--recall curves on the real study data (participant-grouped CV).}
+\label{fig:real-roc}
+\end{figure}
+
+\subsection{The synthetic-trained model on real users}
+\label{sec:res-transfer}
+The live score is the model trained only on synthetic data and used unchanged during the study. It \emph{ranks} real
+people and bots almost perfectly (AUC 0.998). Its \emph{default operating point}, however, does not carry over
+(Figure~\ref{fig:threshold}): at the default challenge threshold of 50 it flagged every bot page view but also
+\textbf{20.9\% of human page views} (22.8\% without the flagged sessions). With the threshold set on real people to
+flag 2\% of them, it still caught 97.7\% of bots. Because the study ran in monitor mode, nobody was actually
+challenged.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=18pt, width=0.8\textwidth, height=6cm,
+  ymin=0, ymax=110, ylabel={\% of page views flagged},
+  symbolic x coords={Default threshold (score 50), Threshold set on real people},
+  xtick=data, xticklabel style={font=\small, align=center, text width=4.2cm},
+  enlarge x limits=0.35, legend style={at={(0.5,1.03)}, anchor=south, legend columns=2, font=\small, draw=none},
+  nodes near coords, nodes near coords style={font=\scriptsize},
+  every node near coord/.append style={/pgf/number format/.cd, fixed, precision=1},
+  axis lines*=left, ymajorgrids, grid style={gray!25}]
+\addplot[fill=metroRed!70, draw=metroRed] coordinates {(Default threshold (score 50),100) (Threshold set on real people,97.7)};
+\addplot[fill=metroBlue!60, draw=metroBlue] coordinates {(Default threshold (score 50),20.9) (Threshold set on real people,2.0)};
+\legend{Bot page views caught, Human page views flagged}
+\end{axis}
+\end{tikzpicture}
+\caption{The synthetic-trained live score at its default threshold and at a threshold calibrated on real people
+(the calibrated threshold is chosen to flag at most 2\% of humans).}
+\label{fig:threshold}
+\end{figure}
+
+\subsection{Time to detection}
+Scoring every 15-second snapshot (XGBoost, threshold letting 2\% of human snapshots through), 86\% of bot sessions
+(30 of 35) were caught within 5\,s and all within 15\,s (Figure~\ref{fig:ttd}). The median time to detection was
+\textbf{0.245\,s}: most bots were caught on their first telemetry report. On the human side, \textbf{5 of 39 human
+sessions (12.8\%) were flagged at least once}. A 2\% false-alarm rate per snapshot thus becomes about 13\% per
+session over many snapshots.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=16pt, width=0.85\textwidth, height=5.6cm,
+  ymin=0, ymax=1.12, ylabel={Share of bot sessions caught},
+  symbolic x coords={5 s,15 s,30 s,60 s,120 s,300 s}, xtick=data, xlabel={Time since the page view began},
+  nodes near coords, nodes near coords style={font=\scriptsize},
+  every node near coord/.append style={/pgf/number format/.cd, fixed, fixed zerofill, precision=2},
+  axis lines*=left, ymajorgrids, grid style={gray!25}, enlarge x limits=0.1]
+\addplot[fill=metroBlue!60, draw=metroBlue] coordinates {(5 s,0.857) (15 s,1) (30 s,1) (60 s,1) (120 s,1) (300 s,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{Share of bot sessions detected within each time on the real study data.}
+\label{fig:ttd}
+\end{figure}
+
+\subsection{Ablation and unseen tools}
+Removing any one feature group left AUC at 1.000 (lowest 0.99996, without network) and recall at 1.00
+(Table~\ref{tab:ablation-real}). Each of the seven telemetry-sending bot tools was detected with AUC 1.000 and recall
+1.00 when no run of that tool was in training.
+
+\begin{table}[!htbp]
+\centering
+\caption{Real study: one feature group removed (XGBoost) and leave-one-tool-out.}
+\label{tab:ablation-real}
+\small
+\begin{tabular}{@{}lcc@{\hspace{1.5cm}}lcc@{}}
+\toprule
+\textbf{Removed group} & \textbf{AUC} & \textbf{Recall} & \textbf{Held-out tool} & \textbf{AUC} & \textbf{Recall}\\
+\midrule
+None (all features) & 1.000 & 1.00 & Playwright fast & 1.000 & 1.00\\
+Mouse & 1.000 & 1.00 & Playwright stealth & 1.000 & 1.00\\
+Keyboard & 1.000 & 1.00 & Playwright human-like & 1.000 & 1.00\\
+Scroll & 1.000 & 1.00 & Puppeteer fast & 1.000 & 1.00\\
+Touch & 1.000 & 1.00 & Puppeteer stealth & 1.000 & 1.00\\
+Session & 1.000 & 1.00 & Puppeteer human-like & 1.000 & 1.00\\
+Network & 1.000 & 1.00 & requests forger & 1.000 & 1.00\\
+Fingerprint & 1.000 & 1.00 & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This is a ceiling effect. Several groups each separate the classes on their own, so taking one away changes
+nothing. It does not show that every group is unnecessary, or that behaviour alone would suffice; that needs models
+trained on a single group, which is future work (Chapter~\ref{ch:conclusion}).
+
+\findingbox{Summary of the real-data results}{All four models separated 35 human participants from 35 bot runs at a
+2\% false-alarm budget (AUC 0.998--1.000). The synthetic-trained model ranked them almost as well (AUC 0.998) but its
+default threshold flagged 20.9\% of human page views. Bots were caught in a median of 0.245\,s; 12.8\% of human
+sessions were flagged at least once. Ablation and unseen-tool tests hit a ceiling.}

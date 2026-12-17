@@ -1,0 +1,92 @@
+% Generated from contracts/features.json (do not edit by hand).
+\chapter{The 50-Feature Contract}
+\label{app:features}
+
+Table~\ref{tab:features-full} lists every feature in the order the model receives it, with the unit and the
+definition from \texttt{contracts/features.json}. The browser SDK, both servers and the ML extractor read the
+same file, and tests fail if their keys, order or units drift apart.
+
+{\footnotesize
+\begin{longtable}{@{}p{0.43\textwidth}p{0.1\textwidth}p{0.41\textwidth}@{}}
+\caption{All 50 features of the ML contract.}\label{tab:features-full}\\
+\toprule
+\textbf{Feature} & \textbf{Unit} & \textbf{Definition}\\
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Unit} & \textbf{Definition}\\
+\endhead
+\bottomrule
+\endfoot
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Mouse} (15 features, computed by the browser SDK)}\\
+\midrule
+\texttt{mouse\_avg\_velocity} & px/s & Mean pointer speed within strokes\\
+\texttt{mouse\_velocity\_std} & px/s & Std of pointer speed\\
+\texttt{mouse\_max\_velocity} & px/s & Maximum pointer speed\\
+\texttt{mouse\_avg\_acceleration} & px/s\^{}2 & Mean signed acceleration\\
+\texttt{mouse\_acceleration\_std} & px/s\^{}2 & Std of acceleration\\
+\texttt{mouse\_avg\_jerk} & px/s\^{}3 & Mean absolute jerk\\
+\texttt{mouse\_straightness\_index} & 0-1 & Mean over strokes of direct distance / path length\\
+\texttt{mouse\_curvature\_score} & 0-1 & Mean turning angle between segments / pi\\
+\texttt{mouse\_click\_precision} & 0-1 & 1 = click at target centre, 0 = at its corner or outside\\
+\texttt{mouse\_micro\_tremor\_freq} & Hz & Zero-crossing estimate on small movements\\
+\texttt{mouse\_fitts\_law\_r2} & 0-1 & R\^{}2 of movement time vs log2(D/W+1) over clicks\\
+\texttt{mouse\_direction\_changes} & count & Sign reversals of x or y velocity\\
+\texttt{mouse\_pause\_count} & count & Gaps > 100 ms between pointer events\\
+\texttt{mouse\_avg\_pause\_duration} & ms & Mean length of those gaps\\
+\texttt{mouse\_event\_count} & count & Pointer samples recorded\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Keyboard} (10 features, computed by the browser SDK)}\\
+\midrule
+\texttt{kb\_avg\_dwell\_time} & ms & Mean key hold time (keydown to its own keyup)\\
+\texttt{kb\_dwell\_time\_std} & ms & Std of hold time\\
+\texttt{kb\_avg\_flight\_time} & ms & Mean keyup to next keydown (negative under rollover)\\
+\texttt{kb\_flight\_time\_std} & ms & Std of flight time\\
+\texttt{kb\_typing\_speed} & WPM & Keystrokes per minute / 5\\
+\texttt{kb\_paste\_count} & count & Paste events\\
+\texttt{kb\_correction\_ratio} & 0-1 & Backspace/Delete share of keystrokes\\
+\texttt{kb\_cadence\_entropy} & bits & Shannon entropy of flight times in 10 ms bins\\
+\texttt{kb\_total\_events} & count & Keydown + keyup events\\
+\texttt{kb\_total\_duration} & s & First to last keydown\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Scroll} (5 features, computed by the browser SDK)}\\
+\midrule
+\texttt{scroll\_avg\_velocity} & px/s & Mean scroll speed between events\\
+\texttt{scroll\_direction\_changes} & count & Up/down reversals\\
+\texttt{scroll\_max\_depth} & 0-1 & Deepest point reached / scrollable height\\
+\texttt{scroll\_event\_count} & count & Scroll events\\
+\texttt{scroll\_momentum\_ratio} & 0-1 & Share of events inside inertial (decaying-speed) runs\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Touch} (5 features, computed by the browser SDK)}\\
+\midrule
+\texttt{touch\_avg\_pressure} & 0-1 & Mean reported touch force (0 when unsupported)\\
+\texttt{touch\_avg\_radius} & px & Mean contact radius\\
+\texttt{touch\_swipe\_velocity} & px/s & Mean swipe speed\\
+\texttt{touch\_tap\_count} & count & Touches moving < 10 px\\
+\texttt{touch\_multi\_touch\_ratio} & 0-1 & Share of events with > 1 finger\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Session} (5 features, computed by the server)}\\
+\midrule
+\texttt{session\_duration} & s & First to current request in the session\\
+\texttt{session\_request\_count} & count & Requests in the session\\
+\texttt{session\_unique\_paths} & count & Distinct paths requested\\
+\texttt{session\_avg\_time\_between\_requests} & s & Mean inter-request gap\\
+\texttt{session\_reputation} & 0-1 & Risk from session history (0 = clean)\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Network} (5 features, computed by the server)}\\
+\midrule
+\texttt{is\_vpn} & 0/1 & Known VPN ASN\\
+\texttt{is\_tor} & 0/1 & Tor exit node\\
+\texttt{is\_datacenter} & 0/1 & Cloud/hosting IP range\\
+\texttt{is\_residential\_proxy} & 0/1 & Residential proxy indicators\\
+\texttt{ip\_reputation} & 0-1 & IP risk (0 = clean)\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Fingerprint} (5 features, computed by the browser SDK)}\\
+\midrule
+\texttt{has\_webgl} & 0/1 & WebGL context available\\
+\texttt{has\_canvas} & 0/1 & 2D canvas available\\
+\texttt{plugin\_count} & count & navigator.plugins.length\\
+\texttt{is\_headless} & 0/1 & Headless detector verdict\\
+\texttt{headless\_confidence} & 0-1 & Headless detector confidence\\
+\end{longtable}
+}
